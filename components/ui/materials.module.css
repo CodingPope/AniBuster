@@ -1,0 +1,26 @@
+/* What things are made of. Other stylesheets use these with "composes", so each material is described once.
+   The textures are gray and seamless. Soft light lets them change the color beneath without tinting it. */
+.paper {
+  background: var(--paper) url("/textures/paper.webp") 0 0 / 340px;
+  background-blend-mode: soft-light;
+}
+.bluePaint {
+  background: var(--blue) url("/textures/metal.webp") 0 0 / 300px;
+  background-blend-mode: soft-light;
+}
+.yellowPaint {
+  background: var(--yellow) url("/textures/metal.webp") 0 0 / 300px;
+  background-blend-mode: soft-light;
+}
+/* The front edge of a steel shelf, lit from above. */
+.rail {
+  background:
+    linear-gradient(rgba(255, 246, 200, 0.75), rgba(255, 255, 255, 0) 9%, rgba(90, 50, 0, 0) 62%, rgba(90, 50, 0, 0.42)),
+    url("/textures/metal.webp") 0 0 / 300px,
+    var(--yellow);
+  background-blend-mode: normal, soft-light;
+}
+/* Molded black plastic. */
+.blackPlastic {
+  background: linear-gradient(90deg, #4c4f59, #0c0d11 1.4%, #26282f 2.8%, #08090c 4.6%, #17181d 52%, #0a0b0e 98%, #50535d);
+}

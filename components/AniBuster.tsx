@@ -12,12 +12,14 @@ import { EmptyShelf } from "@/components/store/EmptyShelf";
 import { Flyer } from "@/components/store/Flyer";
 import { PicksShelf } from "@/components/store/PicksShelf";
 import { PullDialog } from "@/components/store/PullDialog";
+import { StoreBackdrop } from "@/components/store/StoreBackdrop";
 import { Wall } from "@/components/store/Wall";
 import { useMembershipCard } from "@/hooks/useMembershipCard";
 import { useVideoStore } from "@/hooks/useVideoStore";
 import { recognizedOnly } from "@/lib/recommendations/favorites";
 import type { SlotIndex, SlotSelection } from "@/lib/store/session";
 import type { SwapReason } from "@/lib/store/swapReasons";
+import styles from "./AniBuster.module.css";
 
 type Dialog =
   | { kind: "details"; slot: SlotIndex; openedFrom?: DOMRect }
@@ -130,7 +132,13 @@ export function AniBuster() {
       <div className="visually-hidden" role="status">
         {screen === "store" && <span key={store.announcement.id}>{store.announcement.text}</span>}
       </div>
-      <Header showCardButton={screen === "store" || isEnrolling} cardButtonRef={cardButtonRef} onOpenCard={openCard} />
+      <StoreBackdrop isDimmed={screen === "store" || isEnrolling} />
+      <Header
+        isMounted={screen === "store"}
+        showCardButton={screen === "store" || isEnrolling}
+        cardButtonRef={cardButtonRef}
+        onOpenCard={openCard}
+      />
       <main>
         {screen === "card" && (
           <MembershipCardForm
@@ -143,7 +151,7 @@ export function AniBuster() {
           />
         )}
         {screen === "store" && session && (
-          <section ref={refs.storeRef}>
+          <section ref={refs.storeRef} className={styles.fixture}>
             {session.phase === "empty" ? (
               <EmptyShelf onChangeCard={openCard} />
             ) : (

@@ -1,0 +1,21 @@
+/* An adhesive rental label, put on by hand. */
+.sticker {
+  display: block;
+  padding: 4px;
+  border-radius: 5px;
+  background: linear-gradient(160deg, #fff3bf, #ffe07c 70%, #f3cd5c);
+  box-shadow:
+    0 0 0 0.5px rgba(90, 60, 0, 0.5),
+    1px 2px 3px rgba(0, 0, 0, 0.5);
+  transform: rotate(-5deg);
+  color: var(--ink);
+}
+.sticker span {
+  display: block;
+  padding: 3px 6px 4px;
+  border: 1.5px solid var(--red);
+  border-radius: 3px;
+  font: 600 clamp(12px, 3.2vw, 16px) / 1.1 var(--display);
+  text-align: center;
+  text-wrap: balance;
+}

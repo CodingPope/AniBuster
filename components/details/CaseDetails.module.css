@@ -4,12 +4,16 @@
   overflow: hidden;
 }
 .dialog::backdrop {
-  background: radial-gradient(
-    70vmax 60vmax at 42% 34%,
-    rgba(44, 84, 214, 0.97),
-    rgba(13, 30, 104, 0.985) 62%,
-    rgba(7, 15, 62, 0.99)
-  );
+  --photo: url("/store/store-phone.webp");
+  background:
+    radial-gradient(70vmax 60vmax at 45% 30%, rgba(24, 44, 120, 0.72), rgba(5, 11, 42, 0.93) 70%),
+    var(--photo) 50% 100% / cover,
+    var(--blue-dark);
+}
+@media (min-width: 700px) {
+  .dialog::backdrop {
+    --photo: url("/store/store.webp");
+  }
 }
 .dialog :focus-visible {
   outline-color: var(--white);
@@ -48,7 +52,7 @@
 .side {
   position: absolute;
   backface-visibility: hidden;
-  background: #0c1746;
+  background: #0d0e12;
 }
 .front,
 .back {
@@ -67,18 +71,10 @@
 }
 .back {
   transform: rotateY(180deg) translateZ(calc(var(--d) / 2));
-  background: linear-gradient(
-    90deg,
-    #4a5cb4 0,
-    #1a2866 1.6%,
-    #101c52 50%,
-    #1a2866 97%,
-    #7d8ddb 99.2%,
-    #33439a
-  );
+  background: linear-gradient(90deg, #63666f 0, #24262c 1.4%, #111216 5%, #17181d 50%, #1d1f24 97%, #8b8e98 99.3%, #3b3d44);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -2px 2px rgba(0, 0, 0, 0.6);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 2px rgba(0, 0, 0, 0.8);
 }
 .spine,
 .opening {
@@ -90,13 +86,13 @@
 .spine {
   transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
   padding: calc(var(--w) * 0.024) calc(var(--w) * 0.012);
-  background: #101c52;
+  background: linear-gradient(90deg, #0a0b0e, #2b2d34 70%, #15161a);
   border-radius: 3px;
   box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4);
 }
 .opening {
   transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
-  background: linear-gradient(90deg, #0c1746, #26357c 48%, #060c2b 50%, #0c1746);
+  background: linear-gradient(90deg, #0d0e12, #33363f 48%, #020203 50%, #0d0e12);
 }
 .top,
 .bottom {
@@ -107,11 +103,11 @@
 }
 .top {
   transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
-  background: linear-gradient(#5566bd 46%, #0a1440 48% 52%, #6f80d0 54%);
+  background: linear-gradient(#5b5e68 46%, #050507 48% 52%, #787c88 54%);
 }
 .bottom {
   transform: rotateX(-90deg) translateZ(calc(var(--h) / 2));
-  background: #060c2b;
+  background: #050507;
 }
 .shadow {
   position: absolute;

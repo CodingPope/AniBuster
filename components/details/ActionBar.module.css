@@ -2,8 +2,9 @@
   position: relative;
   z-index: 4;
   width: 100vw;
-  background: var(--blue-dark);
-  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(255, 255, 255, 0.22), transparent 1px), linear-gradient(#142f94, #0b1d59);
+  box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.5);
+  padding: 12px 10px calc(14px + env(safe-area-inset-bottom));
   display: grid;
   justify-items: center;
 }
@@ -14,14 +15,15 @@
 }
 .action {
   flex: 1;
+  font: italic 800 19px/1.1 var(--display);
 }
 /* Floats above the bar, so opening it doesn't move the case. */
 .reasons {
   position: absolute;
   bottom: 100%;
   width: 100%;
-  padding: 10px 10px 0;
-  background: var(--blue-dark);
+  padding: 10px 10px 4px;
+  background: #142f94;
   display: flex;
   justify-content: center;
   gap: 8px;
@@ -32,7 +34,6 @@
   padding: 4px 6px;
   font-size: 14px;
   white-space: nowrap;
-  border-color: transparent;
 }
 /* Beside the case on desktop, in the bar on phones. */
 .close {
@@ -46,8 +47,6 @@
   .close {
     position: static;
     flex: none;
-    border-radius: 8px;
-    background: var(--paper);
   }
 }
 @media (max-width: 350px) {

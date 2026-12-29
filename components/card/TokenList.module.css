@@ -1,18 +1,26 @@
 .tokens {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 10px;
 }
+/* Embossed label tape */
 .token {
-  background: var(--blue);
+  background: linear-gradient(#2148c4, #1736a6 55%, #122c8c);
   color: var(--white);
   border: 0;
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-weight: 700;
-  min-height: 36px;
+  border-radius: 5px;
+  padding: 8px 12px;
+  font-weight: 500;
+  min-height: 40px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 1px 3px rgba(10, 16, 45, 0.5);
+}
+.token:active {
+  transform: translateY(1px);
 }
 .token b {
-  margin-left: 6px;
+  margin-left: 8px;
+  font-weight: 500;
 }

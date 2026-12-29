@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type RefObject } from "react";
 import { CoverArt } from "@/components/covers/CoverArt";
 import { CoverImage } from "@/components/covers/CoverImage";
+import { Barcode } from "@/components/ui/Barcode";
 import { prefersReducedMotion } from "@/hooks/media";
 import type { AnimeTitle, Theme } from "@/lib/catalog";
 import { formatAudio, formatEpisodes, formatHours, STORY_STATUS, whereToStart } from "@/lib/catalog/describe";
@@ -8,7 +9,6 @@ import { classNames } from "@/lib/classNames";
 import { paletteFor } from "@/lib/design/palette";
 import type { StaffNote } from "@/lib/matching/matching";
 import type { StreamingLookup } from "@/lib/streaming/availability";
-import { Barcode } from "./Barcode";
 import { WhereToWatch } from "./WhereToWatch";
 import styles from "./CaseBack.module.css";
 
@@ -83,7 +83,7 @@ function MainInfo({ title, role, note, moods, streaming }: Omit<CaseBackProps, k
           </div>
           <div className={styles.watch}>
             <WhereToWatch title={title} lookup={streaming} />
-            <Barcode titleId={title.id} className={styles.barcode} />
+            <Barcode value={title.id} className={styles.barcode} />
           </div>
         </dl>
       </div>

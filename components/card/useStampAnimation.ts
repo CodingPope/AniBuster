@@ -2,10 +2,9 @@ import { useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { finished, prefersReducedMotion, wait } from "@/hooks/media";
 
-/** Stamps the card, then shrinks it into its button in the header while the counter drops away. */
+/** Stamps the card, then shrinks it into its button in the header. */
 export function useStampAnimation(targetRef: RefObject<HTMLButtonElement | null>, onShrink: () => void) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const counterRef = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLDivElement>(null);
   const [isStamped, setIsStamped] = useState(false);
 
@@ -32,11 +31,6 @@ export function useStampAnimation(targetRef: RefObject<HTMLButtonElement | null>
     const x = to.left - from.left;
     const y = to.top - from.top;
 
-    counterRef.current?.animate([{ transform: "none" }, { transform: "translateY(110vh)" }], {
-      duration: 650,
-      easing: "ease-in",
-      fill: "forwards",
-    });
     await finished(
       card.animate(
         [
@@ -60,5 +54,5 @@ export function useStampAnimation(targetRef: RefObject<HTMLButtonElement | null>
     await shrink();
   }
 
-  return { cardRef, counterRef, stampRef, isStamped, play };
+  return { cardRef, stampRef, isStamped, play };
 }

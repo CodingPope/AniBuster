@@ -1,19 +1,20 @@
 :root {
-  --blue: #1d43c9;
-  --blue-deep: #15319a;
-  --blue-dark: #0e2270;
-  --yellow: #ffd016;
-  --ink: #111a3f;
-  --ink-soft: #474f70;
-  --paper: #fff9e8;
-  --white: #fff;
-  --red: #d93a26;
-  --wood: #c98848;
-  --wood-deep: #a96c33;
-  --case-edge: #0b1540;
+  --blue: #1736a6;
+  --blue-deep: #0f2673;
+  --blue-dark: #0b1d59;
+  --yellow: #ffc400;
+  --yellow-deep: #b57e00;
+  --ink: #11182b;
+  --ink-soft: #4a4f5e;
+  --paper: #f5ebd8;
+  --white: #fffdf6;
+  --red: #c32a1c;
 
-  --display: var(--font-dela-gothic), Impact, sans-serif;
-  --body: var(--font-zen-kaku), system-ui, sans-serif;
+  /* How wide the shelving gets before the store shows beside it. */
+  --fixture: 1180px;
+
+  --display: var(--font-fira-condensed), "Arial Narrow", sans-serif;
+  --body: var(--font-fira), system-ui, sans-serif;
   --hand: var(--font-yusei-magic), "Comic Sans MS", cursive;
 }
 
@@ -21,14 +22,14 @@
   box-sizing: border-box;
 }
 html {
-  background: var(--blue);
+  background: var(--blue-dark);
 }
 body {
   margin: 0;
   font: 500 16px/1.5 var(--body);
   color: var(--ink);
   min-height: 100vh;
-  padding-bottom: 64px;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
   overflow-x: hidden;
 }
 /* :where keeps these resets weaker than any component style. */
@@ -49,7 +50,8 @@ h1,
 h2,
 h3 {
   font-family: var(--display);
-  font-weight: 400;
+  font-style: italic;
+  font-weight: 800;
   line-height: 1.1;
   text-wrap: balance;
 }
@@ -71,7 +73,7 @@ dialog {
   max-height: none;
 }
 dialog::backdrop {
-  background: rgba(10, 20, 70, 0.78);
+  background: rgba(5, 10, 34, 0.82);
 }
 
 .visually-hidden {

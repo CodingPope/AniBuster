@@ -1,0 +1,11 @@
+/* The shelving unit. On wide screens the store shows on both sides of it. */
+.fixture {
+  composes: bluePaint from "./ui/materials.module.css";
+  max-width: var(--fixture);
+  min-height: calc(100lvh - 150px);
+  margin: auto;
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, 0.25),
+    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    0 0 40px rgba(0, 0, 0, 0.7);
+}

@@ -1,7 +1,11 @@
 .dialog {
+  --photo: url("/store/store-phone.webp");
   width: 100vw;
   height: 100dvh;
-  background: var(--blue);
+  background:
+    linear-gradient(rgba(5, 11, 42, 0.25), rgba(5, 11, 42, 0.6)),
+    var(--photo) 50% 100% / cover,
+    var(--blue-dark);
   overflow: hidden;
 }
 .scene {
@@ -20,7 +24,8 @@
   width: 220vmax;
   height: 220vmax;
   margin: -110vmax;
-  background: repeating-conic-gradient(var(--blue-deep) 0 9deg, transparent 9deg 18deg);
+  background: repeating-conic-gradient(rgba(255, 240, 190, 0.13) 0 9deg, transparent 13deg 18deg);
+  mask: radial-gradient(closest-side, #000, transparent 42%);
   animation: spin 70s linear infinite;
 }
 @keyframes spin {
@@ -32,6 +37,15 @@
   position: relative;
   width: min(48vw, 31vh, 250px);
   margin-bottom: min(24vh, 190px);
+}
+@media (max-height: 700px) {
+  .scene {
+    padding-bottom: 24px;
+  }
+  .hold {
+    width: min(42vw, 26vh);
+    margin-bottom: 15vh;
+  }
 }
 .hold .cover {
   z-index: 1;
@@ -53,17 +67,20 @@
 .textBox {
   position: relative;
   z-index: 3;
-  background: var(--ink);
+  background: linear-gradient(#1b2747, #0c1226);
   color: var(--white);
-  border: 4px solid var(--white);
-  outline: 4px solid var(--ink);
+  border: 3px solid #e9e3d3;
   border-radius: 8px;
+  box-shadow:
+    0 0 0 4px #0a0e1c,
+    inset 0 2px 8px #000,
+    0 14px 24px rgba(0, 0, 0, 0.65);
   width: min(100%, 560px);
   padding: 18px 20px;
 }
 .textBox p {
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 500;
   min-height: 3em;
 }
 .textBox :focus-visible {
@@ -75,4 +92,10 @@
   gap: 10px;
   margin-top: 8px;
   color: var(--ink);
+}
+
+@media (min-width: 700px) {
+  .dialog {
+    --photo: url("/store/store.webp");
+  }
 }

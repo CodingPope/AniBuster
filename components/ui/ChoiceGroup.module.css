@@ -5,21 +5,28 @@
   min-width: 0;
 }
 .legend {
-  font-weight: 900;
-  font-size: 18px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+  color: var(--blue-dark);
   padding: 0;
-  display: block;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
+  /* Floating takes the legend off the border, so it sits below the rule like any heading. */
+  float: left;
+  width: 100%;
+}
+.legend ~ * {
+  clear: both;
 }
 .hint {
   font-size: 14px;
   color: var(--ink-soft);
-  margin-bottom: 8px;
+  margin: -4px 0 8px;
 }
 .choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 9px 8px;
 }
 .choice {
   position: relative;
@@ -33,27 +40,74 @@
   margin: 0;
   cursor: pointer;
 }
+/* A raised plastic tile with a lamp. Choosing it presses the tile in and lights it. */
 .choice span {
-  display: block;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  padding: 8px 13px;
-  background: var(--white);
-  font-weight: 700;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: 9px;
+  min-height: 44px;
+  padding: 7px 13px 7px 11px;
+  border: 1px solid rgba(17, 24, 43, 0.42);
+  border-radius: 7px;
+  background: linear-gradient(#fdf7ea, #ece1cb);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 2px 0 #b3a88e,
+    0 3px 4px rgba(60, 45, 15, 0.28);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.choice span::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #5d6170;
+  border-radius: 50%;
+  background: #fffdf6;
+  box-shadow: inset 0 1px 3px rgba(17, 24, 43, 0.35);
+}
+@media (max-width: 430px) {
+  .choice span {
+    column-gap: 7px;
+    padding-inline: 9px 10px;
+    font-size: 15px;
+  }
+}
+.choice input[type="checkbox"] + span::before {
+  border-radius: 4px;
+}
+.choice span:has(small)::before {
+  grid-row: 1 / span 2;
 }
 .choice small {
-  display: block;
-  font-weight: 500;
+  grid-column: 2;
   font-size: 13px;
+  color: var(--ink-soft);
 }
 .choice input:checked + span {
-  background: var(--blue);
-  color: var(--white);
+  background: linear-gradient(#ffd75a, #ffe27f);
+  border-color: #8a6200;
+  box-shadow:
+    inset 0 2px 5px rgba(110, 72, 0, 0.42),
+    0 1px 0 rgba(255, 255, 255, 0.9);
+  transform: translateY(2px);
+}
+.choice input:checked + span::before {
+  border-color: var(--blue);
+  background: radial-gradient(circle at 50% 50%, var(--blue) 0 42%, #fffdf6 48%);
+}
+.choice input[type="checkbox"]:checked + span::before {
+  background: linear-gradient(var(--blue), var(--blue)) center / 10px 10px no-repeat #fffdf6;
+}
+.choice input:checked + span small {
+  color: var(--ink);
 }
 .choice input:focus-visible + span {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--blue);
   outline-offset: 3px;
 }
 .choice input:disabled + span {
-  opacity: 0.45;
+  opacity: 0.5;
 }

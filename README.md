@@ -29,7 +29,7 @@ Ani-Buster recommends three anime based on shows and movies you already love. It
 
 The "Jump to" bar at the bottom is a testing tool. It only appears with `npm run dev`.
 
-The scuffed plastic texture is Scratches003 from [ambientCG](https://ambientcg.com) (CC0). Streaming logos are from [Simple Icons](https://simpleicons.org) (CC0) and remain trademarks of their owners.
+The store photos in `public/store` were rendered from a 3D model made for this app, and the paint, paper and sleeve textures were generated in code. Shared materials are in `components/ui/materials.module.css`. The scuffed plastic texture is Scratches003 from [ambientCG](https://ambientcg.com) (CC0). Streaming logos are from [Simple Icons](https://simpleicons.org) (CC0) and remain trademarks of their owners.
 
 ## Covers and streaming links
 

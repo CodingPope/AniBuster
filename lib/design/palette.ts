@@ -44,8 +44,3 @@ const PALETTES: readonly Palette[] = COLORS.map(([background, primary, secondary
 export function paletteFor(titleId: string): Palette {
   return PALETTES[hash(titleId) % PALETTES.length];
 }
-
-export function spineColor(seed: number): string {
-  const { background, primary } = PALETTES[seed % PALETTES.length];
-  return seed % 2 === 0 ? background : primary;
-}

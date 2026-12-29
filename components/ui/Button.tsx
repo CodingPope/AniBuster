@@ -22,7 +22,7 @@ interface CloseButtonProps extends Omit<ComponentPropsWithRef<"button">, "childr
 
 export function CloseButton({ className, ...props }: CloseButtonProps) {
   return (
-    <button type="button" aria-label="Close" className={classNames(styles.close, className)} {...props}>
+    <button type="button" aria-label="Close" className={classNames(styles.button, styles.close, className)} {...props}>
       ✕
     </button>
   );

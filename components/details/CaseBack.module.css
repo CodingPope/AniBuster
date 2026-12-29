@@ -1,30 +1,34 @@
 /* --w is the width of the case, set in CaseDetails.module.css.
    --fs is the largest type size that fits, set by useFitPrint. */
 .sleeve {
+  composes: paper from "../ui/materials.module.css";
   --cue: 40px; /* room kept clear for "More details" */
   position: relative;
   height: 100%;
-  background: var(--paper);
   border-radius: 2px;
   overflow: hidden;
   font-size: var(--fs, 16px);
   line-height: 1.4;
-  box-shadow: 0 0 0 1px #070d30;
+  box-shadow: 0 0 0 1px #000;
   /* Its own layer. Without it Chromium ignores wheel and touch scrolling inside the 3D box. */
   will-change: transform;
 }
-/* Clear plastic. Light catches the rim and stays off the words. */
+/* Clear plastic. Light and creases stay near the rim, off the words. */
 .sleeve::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   border-radius: 2px;
+  background:
+    url("/textures/sleeve.webp") 0 0 / 100% 100%,
+    linear-gradient(115deg, rgba(255, 255, 255, 0.34) 3%, transparent 9% 12%, rgba(255, 255, 255, 0.16) 13% 15%, transparent 17%);
+  opacity: 0.36;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.55),
     inset 5px 0 5px -3px #fff,
-    inset -7px 0 7px -4px rgba(20, 30, 90, 0.4),
-    inset 0 -6px 6px -4px rgba(20, 30, 90, 0.35);
+    inset -7px 0 7px -4px rgba(20, 16, 6, 0.5),
+    inset 0 -6px 6px -4px rgba(20, 16, 6, 0.45);
 }
 .print {
   height: 100%;
@@ -58,16 +62,15 @@
 }
 .role {
   display: inline-block;
-  font-weight: 900;
-  font-size: max(12px, 0.76em);
-  line-height: 1.3;
+  font: italic 800 max(13px, 0.86em)/1.3 var(--display);
+  border-radius: 2px;
   background: var(--yellow);
   color: var(--ink);
   padding: 0.1em 0.55em;
   margin-bottom: 0.45em;
 }
 .band h2 {
-  font-size: clamp(19px, var(--w) * 0.078, 40px);
+  font-size: clamp(22px, var(--w) * 0.088, 46px);
   line-height: 1.04;
   overflow-wrap: break-word;
 }
@@ -110,15 +113,17 @@
   gap: 0.55em;
 }
 .note {
-  background: linear-gradient(175deg, #ffe97e, #ffdf55);
+  background: linear-gradient(176deg, #f3cf45, #ffe66f 13%, #ffe469 70%, #ffeb8e);
   font-family: var(--hand);
   font-size: 1.04em;
   line-height: 1.32;
   padding: 0.55em 0.8em 0.6em;
   box-shadow:
-    1px 2px 2px rgba(40, 30, 0, 0.2),
-    3px 8px 10px -3px rgba(40, 30, 0, 0.35);
-  margin: -0.85em -0.2em 0;
+    0 1px 1px rgba(40, 30, 0, 0.3),
+    2px 9px 11px -4px rgba(40, 30, 0, 0.55);
+  border-radius: 1px 1px 14px 2px / 1px 1px 5px 2px;
+  transform: rotate(-0.7deg);
+  margin: -0.85em 0 0;
   position: relative;
   z-index: 1;
 }
@@ -139,7 +144,7 @@
 .spec {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-top: 2px solid var(--ink);
+  border-top: 1.5px solid var(--ink);
   padding-top: 0.45em;
   gap: 0.35em 0.9em;
   margin: 0;
@@ -149,11 +154,11 @@
 .extra dt {
   font-size: max(12px, 0.74em);
   line-height: 1.25;
-  color: #3f4768;
+  color: var(--ink-soft);
 }
 .spec dd {
   margin: 0;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.25;
 }
 .spec dd span {
@@ -177,7 +182,7 @@
 /* Extra details, further down the same back */
 .extra {
   padding: 0.9em calc(var(--w) * 0.05) 1.1em;
-  background: #efe8d0;
+  background: rgba(150, 120, 60, 0.14);
   border-top: 2px solid var(--ink);
 }
 .extra h3 {
@@ -195,7 +200,7 @@
 }
 .extra dd {
   margin: 0;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.3;
 }
 .extra dd small {
@@ -218,10 +223,10 @@
   height: 44px;
   border: 0;
   padding: 8px 0 0;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 14px;
-  color: var(--blue-deep);
-  background: linear-gradient(transparent, var(--paper) 34%);
+  color: var(--blue);
+  background: linear-gradient(transparent, #efe4cf 34%);
   transition: opacity 0.15s;
 }
 .moreCue[data-hidden] {
@@ -239,7 +244,7 @@
 }
 
 .band .longTitle {
-  font-size: clamp(16px, var(--w) * 0.053, 27px);
+  font-size: clamp(18px, var(--w) * 0.062, 32px);
 }
 
 @media (max-width: 600px) {
@@ -267,7 +272,7 @@
     padding-bottom: 1.2em;
   }
   .band h2:not(.longTitle) {
-    font-size: clamp(19px, var(--w) * 0.066, 34px);
+    font-size: clamp(20px, var(--w) * 0.074, 38px);
   }
   .moreCue {
     height: 38px;

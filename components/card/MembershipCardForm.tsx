@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { Barcode } from "@/components/ui/Barcode";
 import { Button } from "@/components/ui/Button";
 import { CheckboxGroup, RadioGroup, type Choice } from "@/components/ui/ChoiceGroup";
 import { Combobox } from "@/components/ui/Combobox";
@@ -45,7 +46,7 @@ export function MembershipCardForm({ card, onChange, onShrink, shrinkTargetRef, 
   const [error, setError] = useState("");
   const { options, load } = useFavoriteOptions();
   const favoriteRef = useRef<HTMLInputElement>(null);
-  const { cardRef, counterRef, stampRef, isStamped, play } = useStampAnimation(shrinkTargetRef, onShrink);
+  const { cardRef, stampRef, isStamped, play } = useStampAnimation(shrinkTargetRef, onShrink);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -62,70 +63,74 @@ export function MembershipCardForm({ card, onChange, onShrink, shrinkTargetRef, 
 
   return (
     <section className={styles.scene}>
-      <div ref={counterRef} className={styles.counter} />
       <div className={styles.intro}>
         <h1>What are we watching tonight?</h1>
         <p>Tell us what you already love. We&apos;ll pull three anime off the shelf.</p>
         {onReturn && !isStamped && <Button className={styles.return} onClick={onReturn}>Back to my picks</Button>}
       </div>
       <div ref={cardRef} className={styles.card} data-stamped={isStamped || undefined}>
-        <div className={styles.head}>
-          <h2>Membership card</h2>
-          <span>Takes under a minute</span>
-        </div>
-        <form className={styles.form} noValidate onSubmit={handleSubmit}>
-          <div>
-            <label className={styles.label} htmlFor="favorite">Your favorites</label>
-            <p className={styles.hint} id="favorite-hint">
-              Add 3 to 5 shows, movies or anime. Not in the list? Type it and press Enter. Typos are fine.
-            </p>
-            <Combobox
-              id="favorite"
-              inputRef={favoriteRef}
-              options={options}
-              onFocus={load}
-              exclude={card.favorites}
-              allowCustom
-              placeholder={favoritesPlaceholder(card.favorites.length)}
-              disabled={card.favorites.length >= MAX_FAVORITES}
-              describedBy="favorite-hint form-error"
-              onAdd={(title) => {
-                onChange({ favorites: addEntry(card.favorites, title, MAX_FAVORITES) });
-                setError("");
-              }}
-            />
-            <TokenList
-              items={card.favorites}
-              onRemove={(title) => {
-                onChange({ favorites: card.favorites.filter((item) => item !== title) });
-                favoriteRef.current?.focus();
-              }}
-            />
+        <div className={styles.sheet}>
+          <div className={styles.head}>
+            <h2>Membership card</h2>
+            <div className={styles.code}>
+              <Barcode value="membership-card" />
+              <span>Takes under a minute</span>
+            </div>
           </div>
-          <RadioGroup
-            legend="How much anime have you seen?"
-            choices={EXPERIENCE_CHOICES}
-            value={card.experience}
-            onChange={(experience) => onChange({ experience })}
-          />
-          <RadioGroup
-            legend="How much time do you have?"
-            choices={TIME_CHOICES}
-            value={card.time}
-            onChange={(time) => onChange({ time })}
-          />
-          <CheckboxGroup
-            legend="In the mood for"
-            hint="Optional. Pick up to two."
-            options={MOODS}
-            selected={MOODS.filter((mood) => card.moods.includes(mood))}
-            max={MAX_MOODS}
-            onChange={(moods) => onChange({ moods })}
-          />
-          <MoreOptions card={card} onChange={onChange} />
-          <p className={styles.error} id="form-error" role="alert">{error}</p>
-          <Button type="submit" variant="primary" className={styles.submit}>Find my three</Button>
-        </form>
+          <form className={styles.form} noValidate onSubmit={handleSubmit}>
+            <div>
+              <label className={styles.label} htmlFor="favorite">Your favorites</label>
+              <p className={styles.hint} id="favorite-hint">
+                Add 3 to 5 shows, movies or anime. Not in the list? Type it and press Enter. Typos are fine.
+              </p>
+              <Combobox
+                id="favorite"
+                inputRef={favoriteRef}
+                options={options}
+                onFocus={load}
+                exclude={card.favorites}
+                allowCustom
+                placeholder={favoritesPlaceholder(card.favorites.length)}
+                disabled={card.favorites.length >= MAX_FAVORITES}
+                describedBy="favorite-hint form-error"
+                onAdd={(title) => {
+                  onChange({ favorites: addEntry(card.favorites, title, MAX_FAVORITES) });
+                  setError("");
+                }}
+              />
+              <TokenList
+                items={card.favorites}
+                onRemove={(title) => {
+                  onChange({ favorites: card.favorites.filter((item) => item !== title) });
+                  favoriteRef.current?.focus();
+                }}
+              />
+            </div>
+            <RadioGroup
+              legend="How much anime have you seen?"
+              choices={EXPERIENCE_CHOICES}
+              value={card.experience}
+              onChange={(experience) => onChange({ experience })}
+            />
+            <RadioGroup
+              legend="How much time do you have?"
+              choices={TIME_CHOICES}
+              value={card.time}
+              onChange={(time) => onChange({ time })}
+            />
+            <CheckboxGroup
+              legend="In the mood for"
+              hint="Optional. Pick up to two."
+              options={MOODS}
+              selected={MOODS.filter((mood) => card.moods.includes(mood))}
+              max={MAX_MOODS}
+              onChange={(moods) => onChange({ moods })}
+            />
+            <MoreOptions card={card} onChange={onChange} />
+            <p className={styles.error} id="form-error" role="alert">{error}</p>
+            <Button type="submit" variant="primary" className={styles.submit}>Find my three</Button>
+          </form>
+        </div>
         {isStamped && <div ref={stampRef} className={styles.stamp}>MEMBER</div>}
       </div>
     </section>

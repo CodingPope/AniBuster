@@ -1,13 +1,63 @@
+/* A keep case: black plastic, a printed sheet and a clear sleeve over it. */
 .case {
+  composes: blackPlastic from "../ui/materials.module.css";
   container-type: inline-size;
   display: block;
   width: 100%;
   aspect-ratio: 5 / 7;
-  border-radius: 3px 5px 5px 3px;
+  border-radius: 2px 4px 4px 2px;
   overflow: hidden;
   position: relative;
-  background: var(--white);
-  border: 2px solid var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 1px #000,
+    1px 0 0 #3a3d46,
+    2px 1px 0 #1c1e23,
+    3px 1px 0 #08090b,
+    3px 4px 5px rgba(0, 0, 0, 0.55),
+    6px 8px 12px rgba(2, 6, 26, 0.45);
+}
+/* The left edge stays bare, where the case hinges. */
+.sleeve {
+  position: absolute;
+  inset: 1.6% 2.4% 1.6% 5.6%;
+  overflow: hidden;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+/* Creases in the sleeve, and the shade where it wraps around the edges. */
+.sleeve::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/textures/sleeve.webp") 0 0 / 100% 100%;
+  box-shadow:
+    inset 3px 0 3px -2px rgba(255, 255, 255, 0.65),
+    inset -3px 0 4px -2px rgba(0, 0, 0, 0.5),
+    inset 0 2px 2px -1px rgba(255, 255, 255, 0.6),
+    inset 0 -4px 6px -3px rgba(0, 0, 0, 0.55);
+  opacity: 0.75;
+}
+/* The ceiling lights. --glare moves them, so no two cases catch the light the same way. */
+.case::after {
+  content: "";
+  position: absolute;
+  inset: 0 -40%;
+  pointer-events: none;
+  background: linear-gradient(
+    113deg,
+    transparent 41%,
+    rgba(255, 255, 255, 0.2) 45%,
+    rgba(255, 255, 255, 0.26) 50%,
+    transparent 50.6% 53%,
+    rgba(255, 255, 255, 0.13) 53.5% 56%,
+    transparent 57%
+  );
+  transform: translateX(var(--glare, 0%));
+  transition: transform 0.45s ease-out;
+}
+:is(button:hover, button:focus-visible) > .case::after {
+  transform: translateX(calc(var(--glare, 0%) + 22%));
 }
 .art {
   position: absolute;
@@ -23,90 +73,87 @@
   left: 6%;
   right: 6%;
   top: 5%;
-  font-family: var(--display);
-  font-size: 13.5cqw;
-  line-height: 1.05;
+  font: italic 800 16cqw/1 var(--display);
   text-align: left;
-  overflow-wrap: break-word;
-}
-/* Fades into the art, so only the last lines of the cover are darker. */
-.label {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 16px 5px 5px 8%;
-  background: linear-gradient(transparent, rgba(8, 14, 45, 0.72) 45%, rgba(8, 14, 45, 0.92));
-  color: var(--white);
-  font-weight: 700;
-  font-size: max(12px, 9cqw);
-  line-height: 1.15;
-  text-align: left;
-}
-.label span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   overflow-wrap: break-word;
 }
 .smaller {
-  font-size: 10.5cqw;
+  font-size: 13cqw;
 }
 .smallest {
-  font-size: 9.2cqw;
+  font-size: 11cqw;
 }
 
-.plastic {
-  box-shadow:
-    2px 1px 0 var(--case-edge),
-    4px 2px 0 var(--case-edge),
-    9px 9px 12px rgba(5, 12, 50, 0.4);
+/* Waiting for its print */
+.blank .sleeve {
+  background: linear-gradient(160deg, #596178, #323950 60%, #262c40);
 }
-.plastic::after {
+
+/* A yellow case that stands in for a store's shelf divider */
+.freshPull {
+  background: linear-gradient(90deg, #ffe27a, #b98300 1.6%, #ffcf33 3.4%, #d79c00 5.2%, #ffc400 9% 96%, #a97500);
+}
+.freshSheet {
+  composes: yellowPaint from "../ui/materials.module.css";
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  padding: 0 7cqw;
+  color: var(--blue-dark);
+}
+.freshPull b {
+  font: italic 800 27cqw/0.95 var(--display);
+  transform: rotate(-4deg);
+}
+.freshPull b::after {
+  content: "";
+  display: block;
+  height: 9cqw;
+  margin-top: 6cqw;
+  background: linear-gradient(var(--blue) 38%, transparent 38% 62%, var(--blue) 62%);
+}
+.freshPull small {
+  display: none;
+  font: 500 12px/1.25 var(--body);
+  margin-top: 8cqw;
+}
+@container (min-width: 118px) {
+  .freshPull small {
+    display: block;
+  }
+}
+
+/* A case turned sideways */
+.spine {
+  position: relative;
+  flex: none;
+  height: 98%;
+  width: 29%;
+  overflow: hidden;
+  border-radius: 2px;
+  padding: 2px 1.5px;
+  background: linear-gradient(90deg, #3e414b, #0b0c10 22% 78%, #2c2e36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    2px 2px 4px rgba(0, 0, 0, 0.55);
+}
+.spine span {
+  width: 100%;
+  height: 100%;
+  padding: 9px 0;
+  writing-mode: vertical-rl;
+  font: 600 clamp(12px, 1.5vw, 15px) / 1 var(--display);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.spine::after {
   content: "";
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.35) 0 1.5%,
-      rgba(0, 0, 0, 0.22) 4% 5.5%,
-      rgba(255, 255, 255, 0.18) 6.5%,
-      transparent 10%
-    ),
-    linear-gradient(115deg, transparent 52%, rgba(255, 255, 255, 0.2) 52.5% 66%, transparent 66.5%);
-}
-
-.blank {
-  background: #dfe6ff;
-  border-color: var(--blue-dark);
-}
-.blank::after {
-  content: "";
-  position: absolute;
-  inset: 14% 14% auto;
-  height: 9%;
-  background: #b9c7f7;
-  box-shadow: 0 18cqw 0 -2cqw #c9d4fb;
-}
-
-.freshPull {
-  background: var(--yellow);
-  display: grid;
-  place-content: center;
-  text-align: center;
-}
-.freshPull b {
-  font: 400 19cqw/1.05 var(--display);
-}
-.freshPull small {
-  font: 700 9.5cqw/1.2 var(--body);
-  margin-top: 5cqw;
-}
-
-.spine {
-  height: 100%;
-  width: 18%;
-  border-radius: 2px;
-  border: 2px solid var(--ink);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.32) 24%, transparent 42% 72%, rgba(0, 0, 0, 0.35));
 }
