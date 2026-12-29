@@ -12,14 +12,14 @@
   position: relative;
   grid-column: 2;
 }
-/* The ticket is a solid sign: a lit face, a dark edge below it and light spilling around it. */
+/* The ticket is a lit sign box: a glowing face, a dark metal edge below it and light spilling around it. */
 .logo svg {
   position: relative;
   display: block;
   height: clamp(76px, 21vw, 112px);
   width: auto;
   filter: drop-shadow(0 1px 0 #000a4d) drop-shadow(0 1px 0 #000a4d) drop-shadow(0 1px 0 #00073a)
-    drop-shadow(0 7px 8px rgba(0, 0, 0, 0.55));
+    drop-shadow(0 2px 0 #02051f) drop-shadow(0 9px 9px rgba(0, 0, 0, 0.6));
 }
 .logo::before {
   content: "";
@@ -41,26 +41,55 @@
     linear-gradient(90deg, #20242e, #c5cad6 50%, #20242e) 100% 0 / 3px 68% no-repeat;
 }
 
-/* A painted steel fascia with a fluorescent tube over it */
+/* A painted steel fascia under the ceiling, with a fluorescent fixture over it */
 .mounted {
-  composes: bluePaint from "./ui/materials.module.css";
-  padding-top: calc(22px + env(safe-area-inset-top));
+  --ceiling: calc(16px + env(safe-area-inset-top));
+  composes: bluePaint worn from "./ui/materials.module.css";
+  padding-top: calc(var(--ceiling) + 16px);
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -14px 18px -10px rgba(4, 9, 34, 0.55),
-    0 5px 12px rgba(2, 6, 26, 0.6);
+    inset 0 -18px 20px -12px rgba(4, 9, 34, 0.6),
+    0 1px 0 #5674dc,
+    0 5px 0 #0a1950,
+    0 6px 0 #030819,
+    0 18px 20px rgba(2, 5, 22, 0.75);
   z-index: 1;
+}
+/* Printed stripes on both sides of the ticket, where there is room */
+.mounted .logo::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 38% -210px auto;
+  height: 32px;
+  --stripes: linear-gradient(var(--yellow) 0 5px, transparent 5px 13px, var(--yellow) 13px 18px, transparent 18px 26px, var(--yellow) 26px 31px, transparent 31px);
+  background:
+    var(--stripes) 0 0 / 178px 100% no-repeat,
+    var(--stripes) 100% 0 / 178px 100% no-repeat;
+  transform: skewX(-14deg);
+}
+@media (max-width: 900px) {
+  .mounted .logo::after {
+    display: none;
+  }
 }
 .mounted::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
-  height: calc(120px + env(safe-area-inset-top));
+  inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(#fffef8, #fff9e6) 50% env(safe-area-inset-top) / 72% 6px no-repeat,
-    linear-gradient(#e2e0d8, #8f8d87) 50% env(safe-area-inset-top) / 78% 10px no-repeat,
-    radial-gradient(60% 100% at 50% 0, rgba(255, 249, 226, 0.5), transparent);
+    /* the tube, then the end caps, then the housing */
+    linear-gradient(#fff3d6, #fffefa 35% 65%, #ffeec4) 50% calc(var(--ceiling) - 7px) / min(64%, 640px) 9px no-repeat,
+    linear-gradient(90deg, #55534e, #dcd9d0 2% 98%, #55534e) 50% calc(var(--ceiling) - 9px) / min(69%, 690px) 13px no-repeat,
+    linear-gradient(#aeaaa0, #f2efe6 60%, #8d897f) 50% calc(var(--ceiling) - 15px) / min(66%, 660px) 7px no-repeat,
+    /* light it throws on the paint */
+    radial-gradient(50% 90% at 50% 0, rgba(255, 244, 214, 0.62), rgba(255, 240, 200, 0.16) 55%, transparent) 50% var(--ceiling) / min(100%, 1040px) 100% no-repeat,
+    /* ceiling tiles and the shadow line below them */
+    linear-gradient(transparent, rgba(0, 0, 10, 0.55)) 0 var(--ceiling) / 100% 1px no-repeat,
+    linear-gradient(rgba(3, 7, 30, 0.6), transparent) 0 var(--ceiling) / 100% 12px no-repeat,
+    linear-gradient(rgba(60, 52, 34, 0.45), rgba(255, 246, 222, 0.12)) 0 0 / 100% var(--ceiling) no-repeat,
+    repeating-linear-gradient(90deg, #8f8a7c 0 2px, transparent 2px 168px) 50% 0 / 100% var(--ceiling) no-repeat,
+    linear-gradient(#cbc5b6, #cbc5b6) 0 0 / 100% var(--ceiling) no-repeat;
 }
 
 .cardButton {
