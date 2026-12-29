@@ -1,28 +1,32 @@
 /* The gradients under the photo keep the ceiling, wall and counter in place until it loads. */
 .backdrop {
   --photo: url("/store/store-phone.webp");
+  /* Cropped so the plain blue wall, not the ceiling, is behind the headline. */
+  --photo-size: auto 124%;
+  --headline: 24%;
+  --headline-shade: 80% 15%;
   position: fixed;
   z-index: -1;
   inset: 0 0 auto;
   height: 100lvh;
   background:
-    var(--photo) 50% 100% / cover no-repeat,
-    linear-gradient(#a7a196 0 22%, #14307f 22% 74%, #1c43b8 74%);
+    var(--photo) 50% 100% / var(--photo-size) no-repeat,
+    linear-gradient(#b3aa9b 0 28%, #142c86 28% 68%, #1d3fae 68%);
 }
 .backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(70% 30% at 50% 24%, rgba(6, 13, 46, 0.72), transparent),
-    linear-gradient(rgba(6, 13, 46, 0.2), rgba(6, 13, 46, 0.34));
+    radial-gradient(var(--headline-shade) at 50% var(--headline), rgba(6, 13, 52, 0.78), rgba(6, 13, 52, 0.6) 45%, transparent),
+    linear-gradient(rgba(6, 13, 46, 0.06), rgba(6, 13, 46, 0.2));
 }
 .backdrop::before {
   content: "";
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: rgba(4, 9, 34, 0.55);
+  background: rgba(4, 9, 34, 0.34);
   opacity: 0;
   transition: opacity 0.6s;
 }
@@ -32,5 +36,8 @@
 @media (min-width: 700px) {
   .backdrop {
     --photo: url("/store/store.webp");
+    --photo-size: max(108vw, 173lvh) auto; /* the photo is 16:10, so this always covers */
+    --headline: 25%;
+    --headline-shade: 34% 22%;
   }
 }
