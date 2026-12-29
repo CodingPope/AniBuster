@@ -37,10 +37,11 @@ export function BlankCase() {
   return <span className={classNames(styles.case, styles.blank)}><span className={styles.sleeve} /></span>;
 }
 
+/** A shelf divider. Pressing it restocks the wall. */
 export function FreshPullCase() {
   return (
-    <span className={classNames(styles.case, styles.freshPull)}>
-      <span className={classNames(styles.sleeve, styles.freshSheet)}>
+    <span className={styles.divider}>
+      <span className={styles.pocket}>
         <b>Fresh pull</b>
         <small>New wall, same picks</small>
       </span>
