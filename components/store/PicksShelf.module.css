@@ -1,0 +1,90 @@
+.shelf {
+  background: var(--yellow);
+  border-block: 4px solid var(--ink);
+  padding: 18px 10px 20px;
+}
+.inner {
+  max-width: 820px;
+  margin: auto;
+}
+.inner h2 {
+  text-align: center;
+  font-size: clamp(20px, 5vw, 30px);
+}
+.status {
+  text-align: center;
+  font-weight: 700;
+  min-height: 1.5em;
+  margin: 4px 0 12px;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 3vw, 34px);
+  align-items: start;
+}
+.pick {
+  text-align: center;
+  min-width: 0;
+}
+.pick h3 {
+  font: 900 clamp(13px, 3.4vw, 18px) / 1.2 var(--body);
+  margin: 10px 0 8px;
+  min-height: 2.4em;
+}
+.role {
+  font-family: var(--display);
+  font-size: clamp(12px, 3.2vw, 18px);
+  margin-bottom: 6px;
+}
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  display: block;
+  width: 100%;
+  position: relative;
+  transition: transform 0.2s;
+}
+.open:hover {
+  transform: translateY(-6px);
+}
+.sticker {
+  position: absolute;
+  right: -5px;
+  bottom: 12%;
+  background: var(--red);
+  color: var(--white);
+  font-weight: 900;
+  font-size: clamp(10px, 2.6vw, 14px);
+  line-height: 1.15;
+  padding: 5px 7px;
+  border-radius: 4px;
+  transform: rotate(-5deg);
+  border: 2px solid var(--white);
+}
+.swap {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.stand {
+  aspect-ratio: 5 / 7;
+  border: 3px dashed #a57e00;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.swapAll {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+@media (min-width: 760px) {
+  .picks {
+    padding: 0 60px;
+  }
+}

@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { EMPTY_CARD, type MembershipCard } from "@/lib/card/card";
+import { getTitle } from "@/lib/catalog";
+import { receiptText } from "./receipt";
+import {
+  coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
+  setPick, stockCell, titleCellIndexes, turnSpineOut, type StoreSession,
+} from "./session";
+import { planSwap } from "./swapReasons";
+
+const card: MembershipCard = { ...EMPTY_CARD, favorites: ["Breaking Bad", "Severance", "Dark"] };
+
+function stockedSession(isWide = true): StoreSession {
+  const session = createSession(card, isWide);
+  return titleCellIndexes(session).reduce((next, index) => stockCell(next, index, false), session);
+}
+
+describe("stocking", () => {
+  it("fills the wall from the pool without repeats", () => {
+    const session = stockedSession();
+    const ids = coversOnWall(session).map(({ titleId }) => titleId);
+    expect(ids).toHaveLength(18);
+    expect(new Set(ids).size).toBe(18);
+    expect(session.stocked).toEqual(ids);
+    expect(session.pool.some((id) => ids.includes(id))).toBe(false);
+  });
+
+  it("leaves a spot spine-out when the pool runs dry", () => {
+    const session = stockCell({ ...createSession(card, true), pool: [] }, 1, true);
+    expect(session.cells[1]).toMatchObject({ face: "spine", titleId: null });
+  });
+});
+
+describe("pulling a case", () => {
+  it("leaves a gap that the case can go back to", () => {
+    const before = stockedSession();
+    const { index, titleId } = coversOnWall(before)[4];
+    const after = pullToShelf(before, 1, { titleId, role: "Wild card", inFlight: false });
+    expect(after.cells[index]).toEqual({ kind: "title", face: "out", titleId });
+    expect(after.picks[1]?.titleId).toBe(titleId);
+    expect(findReturnCell(after, titleId)).toBe(index);
+    expect(before.picks[1]).toBeNull(); // the old session is untouched
+  });
+});
+
+describe("relayout", () => {
+  it("keeps picks and never loses or repeats a title", () => {
+    const wide = stockedSession();
+    const { titleId } = coversOnWall(wide)[0];
+    const session = pullToShelf(wide, 0, { titleId, role: "Safe bet", inFlight: false });
+    const narrow = relayout(session, false);
+    const everything = [titleId, ...coversOnWall(narrow).map((cover) => cover.titleId), ...narrow.pool];
+    expect(narrow.picks).toEqual(session.picks);
+    expect(new Set(everything).size).toBe(everything.length);
+    expect(everything).toHaveLength(18 + wide.pool.length);
+  });
+});
+
+describe("isWallLow", () => {
+  it("is true once two thirds of the covers are gone", () => {
+    let session: StoreSession = { ...stockedSession(), phase: "ready" };
+    expect(isWallLow(session)).toBe(false);
+    for (const { index } of coversOnWall(session).slice(6)) session = turnSpineOut(session, index, null);
+    expect(isWallLow(session)).toBe(true);
+  });
+});
+
+describe("planSwap", () => {
+  it("clears longer or darker titles only when asked to", () => {
+    const deathNote = getTitle("death-note");
+    expect(planSwap(deathNote, "long").alsoClear?.(getTitle("fruits-basket"))).toBe(true);
+    expect(planSwap(deathNote, "dark").alsoClear?.(getTitle("erased"))).toBe(true);
+    expect(planSwap(deathNote, "nope").alsoClear).toBeUndefined();
+  });
+});
+
+describe("receiptText", () => {
+  it("lists the picks and marks the one being watched", () => {
+    const session = setPick({ ...stockedSession(), lockedId: "death-note" }, 0, {
+      titleId: "death-note", role: "Safe bet", inFlight: false,
+    });
+    expect(receiptText(session)).toBe(
+      "My Ani-Buster picks\nSafe bet: Death Note (about 14 hours) *watching this one*\nPicked from 18 titles on my wall",
+    );
+  });
+});

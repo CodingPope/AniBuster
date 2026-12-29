@@ -1,0 +1,26 @@
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  background: #15161b;
+  color: var(--white);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 10px;
+  overflow-x: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bar button {
+  background: #33353f;
+  border: 0;
+  border-radius: 5px;
+  padding: 7px 10px;
+  color: var(--white);
+}
+.bar :focus-visible {
+  outline-color: var(--white);
+}

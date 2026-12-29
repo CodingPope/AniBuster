@@ -1,0 +1,41 @@
+.combobox {
+  position: relative;
+}
+.input {
+  width: 100%;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--white);
+  padding: 10px 12px;
+  min-height: 46px;
+}
+.options {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--white);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow: auto;
+}
+.options li {
+  padding: 9px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.options small {
+  color: var(--ink-soft);
+}
+.options li[aria-selected="true"],
+.options li:hover {
+  background: var(--yellow);
+}

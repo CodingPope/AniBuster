@@ -1,21 +1,93 @@
+:root {
+  --blue: #1d43c9;
+  --blue-deep: #15319a;
+  --blue-dark: #0e2270;
+  --yellow: #ffd016;
+  --ink: #111a3f;
+  --ink-soft: #474f70;
+  --paper: #fff9e8;
+  --white: #fff;
+  --red: #d93a26;
+  --wood: #c98848;
+  --wood-deep: #a96c33;
+  --case-edge: #0b1540;
+
+  --display: var(--font-dela-gothic), Impact, sans-serif;
+  --body: var(--font-zen-kaku), system-ui, sans-serif;
+  --hand: var(--font-yusei-magic), "Comic Sans MS", cursive;
+}
+
 * {
   box-sizing: border-box;
 }
-
-html,
+html {
+  background: var(--blue);
+}
 body {
-  width: 100%;
-  height: 100%;
+  margin: 0;
+  font: 500 16px/1.5 var(--body);
+  color: var(--ink);
+  min-height: 100vh;
+  padding-bottom: 64px;
+  overflow-x: hidden;
+}
+/* :where keeps these resets weaker than any component style. */
+:where(button, input, select) {
+  font: inherit;
+  color: inherit;
+}
+:where(button) {
+  cursor: pointer;
+}
+h1,
+h2,
+h3,
+p {
   margin: 0;
 }
-
-body {
-  background: #152552;
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--white);
 }
 
-.prototype {
-  display: block;
-  width: 100%;
-  height: 100dvh;
+dialog {
   border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  max-width: none;
+  max-height: none;
+}
+dialog::backdrop {
+  background: rgba(10, 20, 70, 0.78);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

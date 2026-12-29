@@ -1,0 +1,76 @@
+.dialog {
+  margin: auto;
+}
+.paper {
+  --tear: calc(100% - 9px);
+  background: var(--white);
+  width: min(92vw, 370px);
+  padding: 26px 22px 34px;
+  max-height: 88dvh;
+  overflow: auto;
+  position: relative;
+  clip-path: polygon(
+    0 0, 100% 0, 100% var(--tear), 95% 100%, 90% var(--tear), 85% 100%, 80% var(--tear), 75% 100%, 70% var(--tear),
+    65% 100%, 60% var(--tear), 55% 100%, 50% var(--tear), 45% 100%, 40% var(--tear), 35% 100%, 30% var(--tear),
+    25% 100%, 20% var(--tear), 15% 100%, 10% var(--tear), 5% 100%, 0 var(--tear)
+  );
+}
+.paper h2 {
+  text-align: center;
+  font-size: 27px;
+}
+.paper h2 svg {
+  display: block;
+  height: min(36px, 8.6vw);
+  width: auto;
+  margin: 0 auto 10px;
+}
+.date {
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed var(--ink);
+}
+.paper ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.paper li {
+  padding: 11px 0;
+  border-bottom: 2px dashed #aab;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paper li strong {
+  display: block;
+  font-weight: 900;
+}
+.length {
+  white-space: nowrap;
+}
+.watching {
+  background: var(--yellow);
+  padding: 0 5px;
+  font-size: 14px;
+  font-weight: 900;
+}
+.reveal summary {
+  cursor: pointer;
+  font-weight: 900;
+  padding: 8px 0;
+}
+.reveal p + p {
+  margin-top: 8px;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.copyResult {
+  text-align: center;
+  margin-top: 8px;
+}

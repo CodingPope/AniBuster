@@ -1,0 +1,64 @@
+.bar {
+  position: relative;
+  z-index: 4;
+  width: 100vw;
+  background: var(--blue-dark);
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  width: min(100%, 520px);
+}
+.action {
+  flex: 1;
+}
+/* Floats above the bar, so opening it doesn't move the case. */
+.reasons {
+  position: absolute;
+  bottom: 100%;
+  width: 100%;
+  padding: 10px 10px 0;
+  background: var(--blue-dark);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.reason {
+  flex: 1 1 auto;
+  max-width: 124px;
+  padding: 4px 6px;
+  font-size: 14px;
+  white-space: nowrap;
+  border-color: transparent;
+}
+/* Beside the case on desktop, in the bar on phones. */
+.close {
+  position: fixed;
+  z-index: 5;
+  right: calc(50vw - var(--w) / 2 - var(--d) - 60px);
+  top: 24px;
+}
+
+@media (max-width: 600px) {
+  .close {
+    position: static;
+    flex: none;
+    border-radius: 8px;
+    background: var(--paper);
+  }
+}
+@media (max-width: 350px) {
+  .action {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .reasons {
+    gap: 5px;
+  }
+  .reason {
+    padding: 4px 3px;
+  }
+}

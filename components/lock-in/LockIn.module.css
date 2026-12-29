@@ -1,0 +1,78 @@
+.dialog {
+  width: 100vw;
+  height: 100dvh;
+  background: var(--blue);
+  overflow: hidden;
+}
+.scene {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+  padding: 16px 16px 84px;
+}
+.rays {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: 220vmax;
+  height: 220vmax;
+  margin: -110vmax;
+  background: repeating-conic-gradient(var(--blue-deep) 0 9deg, transparent 9deg 18deg);
+  animation: spin 70s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.hold {
+  position: relative;
+  width: min(48vw, 31vh, 250px);
+  margin-bottom: min(24vh, 190px);
+}
+.hold .cover {
+  z-index: 1;
+}
+.hand {
+  position: absolute;
+  top: 64%;
+  width: 62%;
+  z-index: 2;
+  overflow: visible;
+}
+.left {
+  left: -36%;
+}
+.right {
+  right: -36%;
+  transform: scaleX(-1);
+}
+.textBox {
+  position: relative;
+  z-index: 3;
+  background: var(--ink);
+  color: var(--white);
+  border: 4px solid var(--white);
+  outline: 4px solid var(--ink);
+  border-radius: 8px;
+  width: min(100%, 560px);
+  padding: 18px 20px;
+}
+.textBox p {
+  font-size: 19px;
+  font-weight: 700;
+  min-height: 3em;
+}
+.textBox :focus-visible {
+  outline-color: var(--white);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--ink);
+}

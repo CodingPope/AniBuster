@@ -1,0 +1,153 @@
+import type { MembershipCard } from "@/lib/card/card";
+import { buildPool, PICK_ROLES, type PickRole } from "@/lib/matching/matching";
+
+/** Everything on the wall and the picks shelf. All functions here are pure. */
+
+export type WallCell =
+  | { kind: "fresh" }
+  | { kind: "filler" }
+  | { kind: "title"; face: "blank" }
+  | { kind: "title"; face: "cover"; titleId: string; flip: boolean }
+  /** Pulled down to the picks shelf, so the wall shows a gap. */
+  | { kind: "title"; face: "out"; titleId: string }
+  | { kind: "title"; face: "spine"; titleId: string | null; flip: boolean };
+
+export interface Pick {
+  titleId: string;
+  role: PickRole | "Your pull";
+  /** True while the case is still flying to the shelf. */
+  inFlight: boolean;
+}
+
+export type PickSlots = readonly [Pick | null, Pick | null, Pick | null];
+export type SlotIndex = 0 | 1 | 2;
+export const SLOTS: readonly SlotIndex[] = [0, 1, 2];
+
+export interface StoreSession {
+  phase: "stocking" | "ready" | "empty";
+  cells: readonly WallCell[];
+  /** Titles that fit the card but aren't on the wall yet, best first. */
+  pool: readonly string[];
+  /** Every title that has been on the wall. The receipt reveals the count. */
+  stocked: readonly string[];
+  picks: PickSlots;
+  lockedId: string | null;
+}
+
+export const MIN_TITLES = PICK_ROLES.length;
+
+const WALL_LAYOUT = {
+  wide: { size: 21, fillers: [9, 18] },
+  narrow: { size: 16, fillers: [6, 11, 13] },
+};
+
+function emptyWall(isWide: boolean): WallCell[] {
+  const { size, fillers } = isWide ? WALL_LAYOUT.wide : WALL_LAYOUT.narrow;
+  return Array.from({ length: size }, (_, index): WallCell => {
+    if (index === 0) return { kind: "fresh" };
+    return fillers.includes(index) ? { kind: "filler" } : { kind: "title", face: "blank" };
+  });
+}
+
+export function createSession(card: MembershipCard, isWide: boolean): StoreSession {
+  return {
+    phase: "stocking",
+    cells: emptyWall(isWide),
+    pool: buildPool(card),
+    stocked: [],
+    picks: [null, null, null],
+    lockedId: null,
+  };
+}
+
+export function titleCellIndexes(session: StoreSession): number[] {
+  return session.cells.flatMap((cell, index) => (cell.kind === "title" ? [index] : []));
+}
+
+export function coversOnWall(session: StoreSession): Array<{ index: number; titleId: string }> {
+  return session.cells.flatMap((cell, index) =>
+    cell.kind === "title" && cell.face === "cover" ? [{ index, titleId: cell.titleId }] : [],
+  );
+}
+
+export function spineIndexes(session: StoreSession): number[] {
+  return session.cells.flatMap((cell, index) =>
+    cell.kind === "title" && cell.face === "spine" ? [index] : [],
+  );
+}
+
+/** The wall is running low, so Fresh pull should ask for attention. */
+export function isWallLow(session: StoreSession): boolean {
+  return session.phase === "ready" && coversOnWall(session).length <= titleCellIndexes(session).length / 3;
+}
+
+export function setCell(session: StoreSession, index: number, cell: WallCell): StoreSession {
+  return { ...session, cells: session.cells.map((old, i) => (i === index ? cell : old)) };
+}
+
+export function setPick(session: StoreSession, slot: SlotIndex, pick: Pick | null): StoreSession {
+  const picks: [Pick | null, Pick | null, Pick | null] = [...session.picks];
+  picks[slot] = pick;
+  return { ...session, picks };
+}
+
+function addStocked(stocked: readonly string[], ids: readonly string[]): readonly string[] {
+  return [...new Set([...stocked, ...ids])];
+}
+
+/** Puts the next title from the pool on the wall. With nothing left, the spot stays spine-out. */
+export function stockCell(session: StoreSession, index: number, flip: boolean): StoreSession {
+  const [titleId, ...pool] = session.pool;
+  if (!titleId) {
+    const cell = session.cells[index];
+    return cell.kind === "title" && cell.face === "spine"
+      ? session
+      : setCell(session, index, { kind: "title", face: "spine", titleId: null, flip: false });
+  }
+  return {
+    ...setCell(session, index, { kind: "title", face: "cover", titleId, flip }),
+    pool,
+    stocked: addStocked(session.stocked, [titleId]),
+  };
+}
+
+export function turnSpineOut(session: StoreSession, index: number, titleId: string | null): StoreSession {
+  return setCell(session, index, { kind: "title", face: "spine", titleId, flip: true });
+}
+
+/** Moves a case from the wall to a shelf slot, leaving a gap behind. */
+export function pullToShelf(session: StoreSession, slot: SlotIndex, pick: Pick): StoreSession {
+  const source = coversOnWall(session).find(({ titleId }) => titleId === pick.titleId);
+  const next = source
+    ? setCell(session, source.index, { kind: "title", face: "out", titleId: pick.titleId })
+    : session;
+  return setPick(next, slot, pick);
+}
+
+/** The gap a pick left behind, or any spine-out spot if the wall was rebuilt since. */
+export function findReturnCell(session: StoreSession, titleId: string): number | undefined {
+  const gap = session.cells.findIndex(
+    (cell) => cell.kind === "title" && cell.face === "out" && cell.titleId === titleId,
+  );
+  return gap >= 0 ? gap : spineIndexes(session)[0];
+}
+
+/** Lays the same titles out again when the wall switches between phone and desktop. */
+export function relayout(session: StoreSession, isWide: boolean): StoreSession {
+  const pulled = session.picks.flatMap((pick) => (pick ? [pick.titleId] : []));
+  const shown = [...pulled, ...coversOnWall(session).map(({ titleId }) => titleId)];
+  const queue = [...shown, ...session.pool];
+  const placed: string[] = [];
+
+  const cells = emptyWall(isWide).map((cell): WallCell => {
+    if (cell.kind !== "title") return cell;
+    const titleId = queue.shift();
+    if (!titleId) return { kind: "title", face: "spine", titleId: null, flip: false };
+    placed.push(titleId);
+    return pulled.includes(titleId)
+      ? { kind: "title", face: "out", titleId }
+      : { kind: "title", face: "cover", titleId, flip: false };
+  });
+
+  return { ...session, cells, pool: queue, stocked: addStocked(session.stocked, placed) };
+}

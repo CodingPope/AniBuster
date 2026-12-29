@@ -1,0 +1,59 @@
+/* Sizes come from --d, the depth of the case, set in CaseDetails.module.css. */
+.print {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  border-radius: 2px;
+}
+/* Rounds the spine and lets the plastic catch the light. */
+.print::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 20, 0.34),
+    transparent 20% 76%,
+    rgba(255, 255, 255, 0.5) 88%,
+    rgba(255, 255, 255, 0.1) 93%,
+    rgba(0, 0, 20, 0.25)
+  );
+}
+.brand {
+  width: 100%;
+  background: var(--blue);
+  color: var(--yellow);
+  display: grid;
+  place-items: center;
+  padding: calc(var(--d) * 0.16) 0;
+  writing-mode: vertical-rl;
+}
+.brand svg {
+  display: block;
+  height: calc(var(--d) * 1.35);
+  width: calc(var(--d) * 0.3);
+  overflow: visible;
+}
+.title {
+  writing-mode: vertical-rl;
+  height: 100%;
+  width: 78%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(var(--d) * 0.2) 0;
+  font-family: var(--display);
+  font-size: calc(var(--d) * 0.46);
+  line-height: 1.05;
+  overflow: hidden;
+}
+.art {
+  display: block;
+  width: 78%;
+  aspect-ratio: 1;
+  margin-bottom: calc(var(--d) * 0.14);
+}

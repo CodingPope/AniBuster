@@ -6,21 +6,31 @@ Ani-Buster is a Next.js, React, and TypeScript project for an AI-forward anime r
 
 1. Install Node.js 22.12 or newer (22, 24, or 26+).
 2. Install dependencies with `npm install`.
-3. Copy `.env.example` to `.env.local` and add the OpenAI and Upstash credentials.
+3. Copy `.env.example` to `.env` and add the OpenAI and Upstash credentials.
 4. Start the app with `npm run dev`.
 
-The screens are still a prototype: one HTML file, `public/prototype.html`, that `app/page.tsx` shows in an iframe. They will be rebuilt as React components once the design is settled.
+## How it's organized
 
-- `app/`: the Next.js page and the recommendation endpoint
-- `lib/`: request and response validation, with tests
-- `public/prototype.html`: the current design round (v4)
-- `design/`: the design brief and earlier rounds
+- `app/`: the page, global styles and the recommendation endpoint
+- `components/`: one folder per screen, each with its own CSS module. `AniBuster.tsx` decides which screen and dialog are open.
+- `hooks/`: timing, motion and browser state. `useVideoStore.ts` runs the store.
+- `lib/`: data and rules with no React in them, covered by unit tests
+  - `catalog/`: sample titles, types and wording
+  - `card/`: the membership card and how it is saved
+  - `matching/`: theme matching, which stands in for the AI
+  - `store/`: what's on the wall and the picks shelf
+- `tests/`: browser tests for the whole flow, on desktop and phone
+- `design/brief.md`: the design brief. Earlier HTML prototypes are in the git history.
+
+The "Jump to" bar at the bottom is a testing tool. It only appears with `npm run dev`.
+
+The scuffed plastic texture is Scratches003 from [ambientCG](https://ambientcg.com) (CC0).
 
 ## Recommendation endpoint
 
 `POST /api/recommendations` accepts three to five favorites, up to two moods, and a candidate list. It rate-limits requests with Upstash Redis, caches validated results for one hour, and calls the configured OpenAI-compatible chat completions endpoint from the server. `OPENAI_MODEL` defaults to `gpt-6-luna`.
 
-The endpoint validates both the request and the model response with Zod. It only returns three distinct candidate IDs from the provided list. It does not yet fetch or verify anime facts from AniList, and the prototype UI still uses its local sample data and matching logic. Do not treat client-supplied candidate information as verified facts.
+The endpoint validates both the request and the model response with Zod. It only returns three distinct candidate IDs from the provided list. It does not yet fetch or verify anime facts from AniList, and the UI doesn't call it yet. The UI uses local sample data and simple matching. Do not treat client-supplied candidate information as verified facts.
 
 ## Checks
 

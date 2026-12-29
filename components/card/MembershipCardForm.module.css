@@ -1,0 +1,116 @@
+.scene {
+  padding: 0 12px;
+  position: relative;
+}
+.intro {
+  position: relative;
+  text-align: center;
+  color: var(--white);
+  max-width: 620px;
+  margin: 8px auto 22px;
+}
+.intro h1 {
+  font-size: clamp(30px, 8vw, 54px);
+}
+.intro p {
+  margin-top: 10px;
+  font-size: 18px;
+}
+.counter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 230px;
+  bottom: -80px;
+  background: var(--wood);
+  border-top: 16px solid var(--wood-deep);
+}
+
+.card {
+  position: relative;
+  max-width: 640px;
+  margin: 0 auto 40px;
+  background: var(--paper);
+  border-radius: 18px;
+  border: 3px solid var(--ink);
+  overflow: clip;
+}
+.card[data-stamped] {
+  z-index: 50;
+  transform-origin: 0 0;
+}
+.head {
+  background: var(--yellow);
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 3px solid var(--ink);
+}
+.head h2 {
+  font-size: 21px;
+}
+.head span {
+  font-weight: 700;
+  font-size: 14px;
+}
+.stamp {
+  position: absolute;
+  right: 8%;
+  top: 110px;
+  font-family: var(--display);
+  font-size: 46px;
+  color: var(--red);
+  border: 7px solid var(--red);
+  border-radius: 10px;
+  padding: 4px 18px;
+  transform: rotate(-13deg);
+  background: #fff9e8dd;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.form {
+  padding: 20px;
+  display: grid;
+  gap: 24px;
+}
+.label {
+  font-weight: 900;
+  font-size: 18px;
+  display: block;
+  margin-bottom: 4px;
+}
+.hint {
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+.error {
+  color: #a81f0e;
+  font-weight: 700;
+}
+.submit {
+  font-size: 19px;
+  min-height: 54px;
+}
+
+.more summary {
+  cursor: pointer;
+  font-weight: 900;
+  padding: 8px 0;
+}
+.moreFields {
+  display: grid;
+  gap: 20px;
+  padding-top: 10px;
+}
+.select {
+  width: 100%;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--white);
+  padding: 10px 12px;
+  min-height: 46px;
+}

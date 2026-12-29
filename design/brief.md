@@ -132,7 +132,7 @@ Remove the titles and this could be a store for anything. Add halftone shading, 
 
 - I'm Joe, a senior frontend engineer. Skip the basics.
 - One step at a time. End each step with something I can open, then wait for me.
-- Save each round as a new file so I can compare.
+- Commit each round to git so I can compare.
 - Test in a real browser on phone and desktop sizes, and look at the screenshots yourself before telling me it's done. Say what you didn't test.
 - Be direct. When there's a real choice, give me the options and one recommendation.
 - Only use assets with a clear license, and tell me the source.
@@ -150,7 +150,7 @@ Remove the titles and this could be a store for anything. Add halftone shading, 
 
 Don't build any of this during the redesign. It's here so it isn't lost.
 
-- **After the redesign:** port the screens into the Next.js and TypeScript project that already exists in this folder. Until then it serves the latest prototype round in an iframe.
+- **Port:** done. The screens are React and TypeScript components, so each design step is now built in the real app.
 - **Pipeline:** AI suggests titles, code checks them on AniList, code filters by the user's rules, AI picks three from what's left, and the rest supply swaps.
 - **AniList:** a live test on December 28, 2026 showed a limit of 30 requests a minute. Its terms ban mass collection and using the API as data storage. The current terms page blocked us, so it still needs to be read.
 - **AniList status isn't story status.** It lists Hunter x Hunter (2011) as finished while its manga is still releasing. That mismatch is a useful clue.
