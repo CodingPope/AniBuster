@@ -32,7 +32,7 @@ interface StartOptions {
 }
 
 const SEARCH_MS = 900;
-const READY_MESSAGE = "Tap a case to flip it over.";
+const READY_MESSAGE = "Tap an anime to see what it's about.";
 const NUDGE = [
   { transform: "none" },
   { transform: "translateY(-11px) scale(1.07) rotate(-2deg)", offset: 0.4 },

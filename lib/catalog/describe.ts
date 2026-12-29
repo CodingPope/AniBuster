@@ -13,38 +13,49 @@ export const STORY_STATUS: Record<StoryStatus, { label: string; detail: string }
   },
 };
 
-export const COMMITMENTS = ["night", "weeks", "haul"] as const;
+export const COMMITMENTS = ["movie", "short", "weeks", "haul"] as const;
 export type Commitment = (typeof COMMITMENTS)[number];
 
-const COMMITMENT_LABEL: Record<Commitment, string> = {
-  night: "One night",
-  weeks: "A couple of weeks",
-  haul: "Long haul",
-};
+/** Room for a 13 episode season. */
+const SHORT_SERIES_HOURS = 6;
+/** About an hour a day. */
+const COUPLE_OF_WEEKS_HOURS = 15;
 
 export function hoursToWatch(title: AnimeTitle): number {
   return (title.episodes * title.minutesPerEpisode) / 60;
 }
 
 export function commitmentOf(title: AnimeTitle): Commitment {
+  if (title.isFilm) return "movie";
   const hours = hoursToWatch(title);
-  if (hours <= 5) return "night";
-  return hours <= 26 ? "weeks" : "haul";
+  if (hours <= SHORT_SERIES_HOURS) return "short";
+  return hours <= COUPLE_OF_WEEKS_HOURS ? "weeks" : "haul";
 }
 
-export function commitmentLabel(title: AnimeTitle): string {
-  return COMMITMENT_LABEL[commitmentOf(title)];
+function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = Math.round(minutes % 60);
+  return [hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(" ");
 }
 
-export function formatHours(title: AnimeTitle): string {
+/** What one sitting takes, for the sticker on the case. */
+export function lengthLabel(title: AnimeTitle): string {
+  if (title.isFilm) return `Movie, ${formatMinutes(title.episodes * title.minutesPerEpisode)}`;
+  if (title.episodes === 1) return `1 episode, ${formatMinutes(title.minutesPerEpisode)}`;
+  const episodes = (title.episodesLabel ?? `${title.episodes} episodes`).split(", ")[0];
+  return `${episodes}, ${formatMinutes(title.minutesPerEpisode)} each`;
+}
+
+export function formatLength(title: AnimeTitle): string {
+  if (title.episodes === 1) return formatMinutes(title.minutesPerEpisode);
   const hours = hoursToWatch(title);
-  if (hours < 1) return "Under an hour";
   const rounded = hours < 10 ? Math.round(hours * 2) / 2 : Math.round(hours);
-  return `About ${rounded} hours`;
+  const total = hours < 1 ? "Under an hour" : `About ${rounded} hours`;
+  return `${total}, ${formatMinutes(title.minutesPerEpisode)} each`;
 }
 
 export function formatEpisodes(title: AnimeTitle): string {
-  if (title.isFilm) return "Film";
+  if (title.isFilm) return "Movie";
   return title.episodesLabel ?? (title.episodes === 1 ? "1 episode" : `${title.episodes} episodes`);
 }
 

@@ -12,7 +12,8 @@ import { Hand } from "./Hand";
 import styles from "./LockIn.module.css";
 
 const SEND_OFF: Record<Commitment, string> = {
-  night: "Clear your evening.",
+  movie: "Grab the popcorn.",
+  short: "Start with one episode tonight.",
   weeks: "That's your next couple of weeks sorted.",
   haul: "See you in a few months.",
 };

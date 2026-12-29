@@ -16,6 +16,10 @@ describe("parseCard", () => {
     expect(parseCard(JSON.stringify(card))).toEqual(card);
   });
 
+  it("reads the old one night choice as a movie", () => {
+    expect(parseCard(JSON.stringify({ time: "night" })).time).toBe("movie");
+  });
+
   it("falls back to defaults for missing or damaged data", () => {
     expect(parseCard(null)).toEqual(EMPTY_CARD);
     expect(parseCard("{oops")).toEqual(EMPTY_CARD);

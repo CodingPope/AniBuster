@@ -1,7 +1,7 @@
 import { Button, CloseButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { getTitle } from "@/lib/catalog";
-import { formatEpisodes, formatHours, STORY_STATUS } from "@/lib/catalog/describe";
+import { formatEpisodes, formatLength, STORY_STATUS } from "@/lib/catalog/describe";
 import { SLOTS, type PickSlots, type SlotIndex } from "@/lib/store/session";
 import styles from "./PullDialog.module.css";
 
@@ -22,7 +22,7 @@ export function PullDialog({ titleId, picks, onReplace, onClose }: PullDialogPro
         <h2 id="pull-title">{title.title}</h2>
         <p>
           <strong>
-            {formatEpisodes(title)}. {formatHours(title)}. {STORY_STATUS[title.status].label}.
+            {formatEpisodes(title)}. {formatLength(title)}. {STORY_STATUS[title.status].label}.
           </strong>
         </p>
         <p>{title.blurb}</p>

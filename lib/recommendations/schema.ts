@@ -23,10 +23,17 @@ export const CardSchema = z.object({
 
 // ----- Step 1: titles for the wall -----
 
-export const SuggestionsSchema = z.strictObject({
-  suggestions: z.array(z.strictObject({ title: z.string(), year: z.int() })),
-});
-export type Suggestion = z.infer<typeof SuggestionsSchema>["suggestions"][number];
+export interface Suggestion {
+  title: string;
+  year: number;
+}
+
+/** Episodes come first, so the model settles on a length before it names a title. */
+export function suggestionsSchemaFor(min: number, max: number) {
+  return z.strictObject({
+    suggestions: z.array(z.strictObject({ episodes: z.int().min(min).max(max), title: z.string(), year: z.int() })),
+  });
+}
 
 export const UnderstoodSchema = z.strictObject({
   favorites: z.array(

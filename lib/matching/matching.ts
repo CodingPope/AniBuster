@@ -1,6 +1,6 @@
 import { toEntry, type MembershipCard } from "@/lib/card/card";
 import { findFavorite, getTitle, TITLES, type AnimeTitle, type Theme } from "@/lib/catalog";
-import { hoursToWatch } from "@/lib/catalog/describe";
+import { commitmentOf } from "@/lib/catalog/describe";
 import { hash } from "@/lib/hash";
 import { nameKey } from "@/lib/names";
 
@@ -23,10 +23,7 @@ function tasteProfile(card: MembershipCard): TasteProfile {
 }
 
 export function fitsCard(title: AnimeTitle, card: MembershipCard): boolean {
-  const hours = hoursToWatch(title);
-  if (card.time === "night" && hours > 5) return false;
-  if (card.time === "weeks" && (hours > 26 || hours < 3)) return false;
-  if (card.time === "haul" && hours < 9.5) return false;
+  if (commitmentOf(title) !== card.time) return false;
   if (card.completeOnly && title.status !== "complete") return false;
   if (card.audio === "dub" && !title.dubbed) return false;
   if (title.warnings.some((warning) => card.avoid.includes(warning))) return false;

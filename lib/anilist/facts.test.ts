@@ -41,7 +41,7 @@ describe("toAnimeTitle", () => {
       const title = toAnimeTitle({ ...media, ...changes });
       return title && [formatEpisodes(title), whereToStart(title)];
     };
-    expect(labels({ format: "MOVIE", episodes: 1 })).toEqual(["Film", "It's a single film. Just press play."]);
+    expect(labels({ format: "MOVIE", episodes: 1 })).toEqual(["Movie", "It's a single film. Just press play."]);
     expect(labels({ format: "OVA", episodes: 1 })).toEqual(["1 episode", "Start at episode 1."]);
     expect(labels({ format: "TV", status: "RELEASING", episodes: null, nextAiringEpisode: { episode: 2 } })?.[0]).toBe("1 episode");
   });

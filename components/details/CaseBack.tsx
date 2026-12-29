@@ -4,7 +4,7 @@ import { CoverImage } from "@/components/covers/CoverImage";
 import { Barcode } from "@/components/ui/Barcode";
 import { prefersReducedMotion } from "@/hooks/media";
 import type { AnimeTitle, Theme } from "@/lib/catalog";
-import { formatAudio, formatEpisodes, formatHours, STORY_STATUS, whereToStart } from "@/lib/catalog/describe";
+import { formatAudio, formatEpisodes, formatLength, STORY_STATUS, whereToStart } from "@/lib/catalog/describe";
 import { classNames } from "@/lib/classNames";
 import { paletteFor } from "@/lib/design/palette";
 import type { StaffNote } from "@/lib/matching/matching";
@@ -75,7 +75,7 @@ function MainInfo({ title, role, note, moods, streaming }: Omit<CaseBackProps, k
         <dl className={styles.spec}>
           <div>
             <dt>Length</dt>
-            <dd>{formatEpisodes(title)}<span>{formatHours(title)}</span></dd>
+            <dd>{formatEpisodes(title)}<span>{formatLength(title)}</span></dd>
           </div>
           <div>
             <dt>Story</dt>

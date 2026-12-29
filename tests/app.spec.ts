@@ -313,7 +313,21 @@ test("leaving during a swap brings back the picks from before it", async ({ page
   await page.getByRole("button", { name: "Back to my picks" }).click();
   await expect(pickCases(page)).toHaveCount(3);
   expect(await pickNames(page)).toEqual(picks);
-  await expect(page.getByRole("main").getByText("Tap a case to flip it over.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Tap an anime to see what it's about.")).toBeVisible();
+});
+
+test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {
+  // The sample titles for one length only just fill the desktop wall, so the AI has to bring more.
+  const ids = ["monster", "haikyu", "one-piece", "attack-on-titan", "fruits-basket", "demon-slayer"];
+  await page.route("/api/candidates", (route) => route.fulfill({ json: { ids, newTitles: [], understood: [] } }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openStore(page);
+  const picks = await pickNames(page);
+  const covers = page.getByRole("button", { name: /Pull off the wall\.$/ });
+  const firstCover = await covers.first().getAttribute("aria-label");
+  await page.getByRole("button", { name: /^Fresh pull/ }).click();
+  await expect(covers.first()).not.toHaveAttribute("aria-label", firstCover ?? "");
+  expect(await pickNames(page)).toEqual(picks);
 });
 
 test.describe("in the store", () => {
@@ -391,21 +405,12 @@ test.describe("in the store", () => {
   test("follows an edited card after going back to the picks", async ({ page }) => {
     const picks = await pickNames(page);
     await page.getByRole("button", { name: "Your card" }).click();
-    await page.getByRole("radio", { name: /One night/ }).check();
+    await page.getByRole("radio", { name: /Just a movie/ }).check();
     await page.getByRole("button", { name: "Back to my picks" }).click();
     expect(await pickNames(page)).toEqual(picks);
     await expect(page.getByRole("main").getByText(/The wall now follows your new card/)).toBeVisible();
     await page.getByRole("button", { name: "Swap all three" }).click();
     await expect.poll(async () => (await pickNames(page)).filter((name) => !picks.includes(name)).length).toBe(3);
-    await expect(pickCases(page).getByText("One night")).toHaveCount(3);
-  });
-
-  test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {
-    const picks = await pickNames(page);
-    const covers = page.getByRole("button", { name: /Pull off the wall\.$/ });
-    const firstCover = await covers.first().getAttribute("aria-label");
-    await page.getByRole("button", { name: /^Fresh pull/ }).click();
-    await expect(covers.first()).not.toHaveAttribute("aria-label", firstCover ?? "");
-    expect(await pickNames(page)).toEqual(picks);
+    await expect(pickCases(page).getByText(/^Movie, /)).toHaveCount(3);
   });
 });

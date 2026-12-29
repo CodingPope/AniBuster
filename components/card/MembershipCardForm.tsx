@@ -21,9 +21,10 @@ const EXPERIENCE_CHOICES: ReadonlyArray<Choice<Experience>> = [
   { value: "loads", label: "Loads" },
 ];
 const TIME_CHOICES: ReadonlyArray<Choice<Commitment>> = [
-  { value: "night", label: "One night", detail: "Up to 5 hours" },
-  { value: "weeks", label: "A couple of weeks", detail: "Up to 26 hours" },
-  { value: "haul", label: "Long haul", detail: "10 hours and up" },
+  { value: "movie", label: "Just a movie", detail: "Around 2 hours" },
+  { value: "short", label: "Short series", detail: "Up to 6 hours" },
+  { value: "weeks", label: "A couple of weeks", detail: "6 to 15 hours" },
+  { value: "haul", label: "Long haul", detail: "Over 15 hours" },
 ];
 
 function favoritesPlaceholder(count: number): string {

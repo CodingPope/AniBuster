@@ -18,10 +18,10 @@ function stockedSession(isWide = true): StoreSession {
 
 describe("stocking", () => {
   it("fills the wall from the pool without repeats", () => {
-    const session = stockedSession();
+    const session = stockedSession(false);
     const ids = coversOnWall(session).map(({ titleId }) => titleId);
-    expect(ids).toHaveLength(18);
-    expect(new Set(ids).size).toBe(18);
+    expect(ids).toHaveLength(12);
+    expect(new Set(ids).size).toBe(12);
     expect(session.stocked).toEqual(ids);
     expect(session.pool.some((id) => ids.includes(id))).toBe(false);
   });
@@ -53,7 +53,7 @@ describe("relayout", () => {
     const everything = [titleId, ...coversOnWall(narrow).map((cover) => cover.titleId), ...narrow.pool];
     expect(narrow.picks).toEqual(session.picks);
     expect(new Set(everything).size).toBe(everything.length);
-    expect(everything).toHaveLength(18 + wide.pool.length);
+    expect(everything).toHaveLength(coversOnWall(wide).length + wide.pool.length);
   });
 });
 
@@ -77,11 +77,11 @@ describe("planSwap", () => {
 
 describe("receiptText", () => {
   it("lists the picks and marks the one being watched", () => {
-    const session = setPick({ ...stockedSession(), lockedId: "death-note" }, 0, {
+    const session = setPick({ ...stockedSession(false), lockedId: "death-note" }, 0, {
       titleId: "death-note", role: "Safe bet", chosenBy: "ai", inFlight: false,
     });
     expect(receiptText(session)).toBe(
-      "My Ani-Buster picks\nSafe bet: Death Note (about 14 hours) *watching this one*\nPicked from 18 titles on my wall",
+      "My Ani-Buster picks\nSafe bet: Death Note (37 episodes, 23 min each) *watching this one*\nPicked from 12 titles on my wall",
     );
   });
 });
@@ -104,7 +104,7 @@ describe("applyCard", () => {
     const wall = stockedSession();
     const { titleId } = coversOnWall(wall)[0];
     const session = pullToShelf(wall, 0, { titleId, role: "Safe bet", chosenBy: "ai", inFlight: false });
-    const edited: MembershipCard = { ...card, time: "night", avoid: ["Gore"] };
+    const edited: MembershipCard = { ...card, time: "movie", avoid: ["Gore"] };
     const next = applyCard(session, edited);
     const offered = [...coversOnWall(next).map((cover) => cover.titleId), ...next.pool];
     expect(offered.length).toBeGreaterThan(0);

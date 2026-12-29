@@ -163,6 +163,7 @@
 }
 .spec dd span {
   display: block;
+  text-wrap: balance;
   font-weight: 700;
 }
 .watch {

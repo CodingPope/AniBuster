@@ -57,7 +57,7 @@ export function aiEndpoint<Input, Output>({
     if (!OPENAI_API_KEY || !url || !token) return jsonError("Recommendations are not configured.", 503);
 
     const redis = new Redis({ url, token });
-    const cacheKey = `ani-buster:${name}:v5:${sha256(JSON.stringify(parsed.data))}`;
+    const cacheKey = `ani-buster:${name}:v6:${sha256(JSON.stringify(parsed.data))}`;
     const visitor = sha256(ip);
     try {
       const perMinute = new Ratelimit({

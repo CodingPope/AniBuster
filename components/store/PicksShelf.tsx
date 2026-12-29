@@ -5,7 +5,7 @@ import { Placard } from "@/components/ui/Placard";
 import { Sign } from "@/components/ui/Sign";
 import { Sticker } from "@/components/ui/Sticker";
 import { getTitle } from "@/lib/catalog";
-import { commitmentLabel } from "@/lib/catalog/describe";
+import { lengthLabel } from "@/lib/catalog/describe";
 import { PICK_ROLES } from "@/lib/matching/matching";
 import { SLOTS, type Pick, type SlotIndex, type SlotSelection, type StoreSession } from "@/lib/store/session";
 import { TapeLoader } from "./TapeLoader";
@@ -40,7 +40,7 @@ function PickCase({ pick, buttonRef, onOpen, onSwap }: PickCaseProps) {
         onClick={onOpen}
       >
         <Cover title={title} />
-        <Sticker className={styles.sticker}>{commitmentLabel(title)}</Sticker>
+        <Sticker className={styles.sticker}>{lengthLabel(title)}</Sticker>
       </button>
       <h3>{title.title}</h3>
       <Button className={styles.swap} aria-label={`Swap ${title.title}`} onClick={onSwap}><SwapIcon />Swap</Button>

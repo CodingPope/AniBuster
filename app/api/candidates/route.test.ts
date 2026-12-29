@@ -32,12 +32,12 @@ const found = (id: number, english: string, synonyms: unknown) => ({
   id, format: "TV", synonyms, title: { english, romaji: null }, startDate: { year: 2010 },
 });
 const details = (id: number, english: string) => ({
-  ...found(id, english, []), isAdult: false, status: "FINISHED", source: "MANGA", episodes: 12, duration: 24, popularity: 5000,
+  ...found(id, english, []), isAdult: false, status: "FINISHED", source: "MANGA", episodes: 24, duration: 24, popularity: 5000,
   genres: ["Mystery"], coverImage: { extraLarge: "https://example.com/a.jpg" }, description: "A plot.", tags: [],
   externalLinks: [], nextAiringEpisode: null, relations: { edges: [] }, characters: { edges: [] },
 });
 
-let suggestions: Array<{ title: string; year: number }>;
+let suggestions: Array<{ episodes: number; title: string; year: number }>;
 let understand: () => Response;
 
 beforeEach(() => {
@@ -69,7 +69,7 @@ function post(favorites: string[], ip = "203.0.113.1") {
 const ask = async (favorites: string[]) => (await post(favorites)).json();
 
 it("tries again after the typo check fails, instead of reusing the answer", async () => {
-  suggestions = [{ title: "Death Note", year: 2006 }];
+  suggestions = [{ episodes: 37, title: "Death Note", year: 2006 }];
   understand = () => new Response("busy", { status: 500 });
   const favorites = ["braking bad", "Dark", "Severance"];
   expect((await ask(favorites)).understood).toEqual([]);
@@ -78,12 +78,12 @@ it("tries again after the typo check fails, instead of reusing the answer", asyn
 });
 
 it("keeps the good AniList entries when one is malformed", async () => {
-  suggestions = [{ title: "Good One", year: 2010 }, { title: "Odd One", year: 2010 }];
+  suggestions = [{ episodes: 24, title: "Good One", year: 2010 }, { episodes: 24, title: "Odd One", year: 2010 }];
   expect((await ask(["Breaking Bad", "Dark", "Severance"])).ids).toEqual(["anilist-900001"]);
 });
 
 it("gives each visitor 10 searches a day, and doesn't count saved answers", async () => {
-  suggestions = [{ title: "Death Note", year: 2006 }];
+  suggestions = [{ episodes: 37, title: "Death Note", year: 2006 }];
   understand = () => aiAnswer({ favorites: [] });
   const card = (search: number) => ["Breaking Bad", "Dark", `Show ${search}`];
   for (let search = 1; search <= 10; search++) {

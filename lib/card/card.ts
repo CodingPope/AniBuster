@@ -77,7 +77,8 @@ function entriesOf(max: number) {
 const SavedCardSchema: z.ZodType<MembershipCard> = z.object({
   favorites: entriesOf(MAX_FAVORITES),
   experience: z.enum(EXPERIENCES).catch(EMPTY_CARD.experience),
-  time: z.enum(COMMITMENTS).catch(EMPTY_CARD.time),
+  // Cards saved before movies had their own choice say "night".
+  time: z.preprocess((time) => (time === "night" ? "movie" : time), z.enum(COMMITMENTS)).catch(EMPTY_CARD.time),
   moods: listOf(z.enum(THEMES), MAX_MOODS),
   seen: entriesOf(MAX_SEEN),
   audio: z.enum(AUDIO_PREFERENCES).catch(EMPTY_CARD.audio),
