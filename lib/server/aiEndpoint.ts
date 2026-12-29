@@ -3,6 +3,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
+import type { DailyLimit } from "@/lib/dailyLimit";
 
 interface AiEndpoint<Input, Output> {
   name: string;
@@ -10,6 +11,8 @@ interface AiEndpoint<Input, Output> {
   output: z.ZodType<Output>;
   /** Per visitor. */
   requestsPerMinute?: number;
+  /** Per visitor. Answers from the cache are free, so they don't count. */
+  answersPerDay: number;
   cacheSeconds?: number;
   /** Set canCache to false for answers that would be better on another try. */
   answer: (input: Input, redis: Redis) => Promise<{ result: Output; canCache: boolean }>;
@@ -26,12 +29,20 @@ function clientIp(request: NextRequest): string | undefined {
   return forwarded || request.headers.get("x-real-ip")?.trim() || undefined;
 }
 
-/** Wraps a model call with validation, a rate limit per visitor and caching. */
+/** Counts one use. Upstash lets everything through when Redis is slow, so that counts as a failure here. */
+async function countUse(limiter: Ratelimit, visitor: string) {
+  const { success, reset, reason } = await limiter.limit(visitor);
+  if (reason === "timeout") throw new Error("The rate limit check timed out");
+  return { isAllowed: success, reset, headers: { "Retry-After": String(Math.max(1, Math.ceil((reset - Date.now()) / 1000))) } };
+}
+
+/** Wraps a model call with validation, limits per visitor and caching. */
 export function aiEndpoint<Input, Output>({
   name,
   input,
   output,
   requestsPerMinute = 10,
+  answersPerDay,
   cacheSeconds = 60 * 60,
   answer,
 }: AiEndpoint<Input, Output>) {
@@ -47,27 +58,34 @@ export function aiEndpoint<Input, Output>({
 
     const redis = new Redis({ url, token });
     const cacheKey = `ani-buster:${name}:v5:${sha256(JSON.stringify(parsed.data))}`;
-    let cached: unknown;
+    const visitor = sha256(ip);
     try {
-      const limiter = new Ratelimit({
+      const perMinute = new Ratelimit({
         redis,
         limiter: Ratelimit.slidingWindow(requestsPerMinute, "1 m"),
         prefix: `ani-buster:limit:${name}`,
       });
-      const { success, reset } = await limiter.limit(sha256(ip));
-      if (!success) {
-        const seconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
-        return jsonError("Too many requests. Try again shortly.", 429, { "Retry-After": String(seconds) });
+      const minute = await countUse(perMinute, visitor);
+      if (!minute.isAllowed) return jsonError("Too many requests. Try again shortly.", 429, minute.headers);
+
+      const saved = output.safeParse(await redis.get(cacheKey));
+      if (saved.success) return NextResponse.json(saved.data);
+
+      const perDay = new Ratelimit({
+        redis,
+        limiter: Ratelimit.fixedWindow(answersPerDay, "1 d"),
+        prefix: `ani-buster:daily:${name}`,
+      });
+      const day = await countUse(perDay, visitor);
+      if (!day.isAllowed) {
+        const limit: DailyLimit = { dailyLimitResetsAt: day.reset };
+        return NextResponse.json(limit, { status: 429, headers: day.headers });
       }
-      cached = await redis.get(cacheKey);
     } catch (error) {
       // Without the limit, anyone could run up the bill, so stop here.
       console.error(`${name}: rate limit or cache failed:`, error);
       return jsonError("Recommendations are temporarily unavailable.", 503);
     }
-
-    const saved = output.safeParse(cached);
-    if (saved.success) return NextResponse.json(saved.data);
 
     try {
       const { result, canCache } = await answer(parsed.data, redis);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { STREAMING_CHECKS_PER_DAY } from "@/lib/dailyLimit";
 import { aiEndpoint } from "@/lib/server/aiEndpoint";
 import { searchWeb } from "@/lib/server/openai";
 import { SERVICES, StreamingReportSchema, StreamingRequestSchema } from "@/lib/streaming/schema";
@@ -33,6 +34,7 @@ export const POST = aiEndpoint({
   name: "streaming",
   input: StreamingRequestSchema,
   output: StreamingReportSchema,
+  answersPerDay: STREAMING_CHECKS_PER_DAY,
   requestsPerMinute: 20, // three picks at a time, plus swaps
   cacheSeconds: 60 * 60 * 24 * 3,
   async answer(request) {

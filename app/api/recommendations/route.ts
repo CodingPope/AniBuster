@@ -1,3 +1,4 @@
+import { SEARCHES_PER_DAY } from "@/lib/dailyLimit";
 import { PicksRequestSchema, PicksSchema, picksSchemaFor } from "@/lib/recommendations/schema";
 import { aiEndpoint } from "@/lib/server/aiEndpoint";
 import { askModel } from "@/lib/server/openai";
@@ -19,6 +20,7 @@ export const POST = aiEndpoint({
   name: "picks",
   input: PicksRequestSchema,
   output: PicksSchema,
+  answersPerDay: SEARCHES_PER_DAY,
   async answer(request) {
     const result = await askModel({
       name: "anime_picks",

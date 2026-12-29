@@ -256,6 +256,15 @@ test.describe("AI picks", () => {
     await expect(pickCases(page)).toHaveCount(3);
     await expect(page.getByRole("main").getByText(/We couldn't reach the AI/)).toBeVisible();
   });
+
+  test("says when more searches are available after the daily limit", async ({ page }) => {
+    await page.route("/api/candidates", (route) =>
+      route.fulfill({ status: 429, json: { dailyLimitResetsAt: Date.UTC(2030, 0, 2) } }));
+    await openStore(page);
+    await expect(pickCases(page)).toHaveCount(3);
+    await expect(page.getByRole("main").getByText(/used your 10 AI searches for the day.*You get more at \d+:00 [AP]M/)).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("limit.png") });
+  });
 });
 
 test.describe("covers", () => {

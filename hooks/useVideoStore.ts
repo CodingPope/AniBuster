@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { addEntry, MAX_SEEN, type MembershipCard } from "@/lib/card/card";
 import { cardStorage } from "@/lib/card/cardStorage";
 import { getTitle } from "@/lib/catalog";
+import { dailyLimitMessage } from "@/lib/dailyLimit";
 import { buildPool, chooseForRole, choosePicks, PICK_ROLES } from "@/lib/matching/matching";
 import { fetchCandidates, fetchPicks } from "@/lib/recommendations/client";
 import { applyUnderstood, recognizedOnly } from "@/lib/recommendations/favorites";
@@ -208,7 +209,8 @@ export function useVideoStore() {
 
       commit(createSession(typedCard, matchesMedia(WIDE_SCREEN), []));
       announce("Checking the back room for titles that fit your card.");
-      const suggested = await searchWall(step, fetchCandidates(typedCard));
+      const suggestReply = await searchWall(step, fetchCandidates(typedCard));
+      const suggested = suggestReply.status === "answered" ? suggestReply.answer : undefined;
       const { card, unrecognized } = applyUnderstood(typedCard, suggested?.understood ?? []);
       cardStorage.set(card);
 
@@ -225,7 +227,8 @@ export function useVideoStore() {
       announce("Stocking the wall.");
       await stockWall(step);
       announce("Narrowing it down to three.");
-      const chosen = await searchWall(step, choosing, searchMs);
+      const pickReply = await searchWall(step, choosing, searchMs);
+      const chosen = pickReply?.status === "answered" ? pickReply.answer : undefined;
 
       if (chosen) {
         const picks = Object.values(chosen);
@@ -242,10 +245,11 @@ export function useVideoStore() {
       }
 
       const skipped = unrecognized.length ? `We didn't recognize ${unrecognized.join(" or ")}. ` : "";
+      const limited = [suggestReply, pickReply].find((reply) => reply?.status === "limited");
       const basedOnRest = suggested && !canAskAi;
-      const fallback = basedOnRest
-        ? "We went by the rest of your card. "
-        : "We couldn't reach the AI, so we matched these by theme. ";
+      let fallback = "We couldn't reach the AI, so we matched these by theme. ";
+      if (limited) fallback = dailyLimitMessage(limited.resetsAt);
+      else if (basedOnRest) fallback = "We went by the rest of your card. ";
       settle(skipped + (chosen ? "" : fallback) + READY_MESSAGE);
       checkPicks();
       headingRef.current?.focus({ preventScroll: true });

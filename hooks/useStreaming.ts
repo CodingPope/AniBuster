@@ -19,8 +19,8 @@ export async function checkStreaming(titleId: string): Promise<void> {
   if (known && known.status !== "failed") return;
   save(titleId, CHECKING);
   const { title, year } = getTitle(titleId);
-  const report = await postJson("/api/streaming", { title, year }, StreamingReportSchema);
-  save(titleId, report ? { status: "found", report } : { status: "failed" });
+  const reply = await postJson("/api/streaming", { title, year }, StreamingReportSchema);
+  save(titleId, reply.status === "answered" ? { status: "found", report: reply.answer } : { status: "failed" });
 }
 
 function subscribe(listener: () => void) {

@@ -1,5 +1,6 @@
 import { lookUpTitles } from "@/lib/anilist/lookup";
 import { findFavorite } from "@/lib/catalog";
+import { SEARCHES_PER_DAY } from "@/lib/dailyLimit";
 import { fitsCard } from "@/lib/matching/matching";
 import { applyUnderstood } from "@/lib/recommendations/favorites";
 import {
@@ -56,6 +57,7 @@ export const POST = aiEndpoint({
   name: "candidates",
   input: CardSchema,
   output: CandidatesSchema,
+  answersPerDay: SEARCHES_PER_DAY,
   async answer(card, redis) {
     const [{ suggestions }, { understood, isComplete: isUnderstood }] = await Promise.all([
       askModel({ name: "anime_suggestions", instructions: INSTRUCTIONS, data: card, answer: SuggestionsSchema }),

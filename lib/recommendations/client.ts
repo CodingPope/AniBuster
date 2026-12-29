@@ -1,22 +1,22 @@
 import type { MembershipCard } from "@/lib/card/card";
 import { getTitle, registerFavorites, registerTitles } from "@/lib/catalog";
-import { postJson } from "@/lib/postJson";
+import { postJson, type Reply } from "@/lib/postJson";
 import { meaningOf } from "./favorites";
 import { CandidatesSchema, PicksSchema, type Candidates, type Picks, type PicksRequest } from "./schema";
 
 /** Titles the AI suggests for a card, and how it read the favorites. */
-export async function fetchCandidates(card: MembershipCard): Promise<Candidates | undefined> {
-  const candidates = await postJson("/api/candidates", card, CandidatesSchema);
-  if (!candidates) return;
-  registerTitles(candidates.newTitles);
-  registerFavorites(candidates.understood.flatMap((favorite) => {
+export async function fetchCandidates(card: MembershipCard): Promise<Reply<Candidates>> {
+  const reply = await postJson("/api/candidates", card, CandidatesSchema);
+  if (reply.status !== "answered") return reply;
+  registerTitles(reply.answer.newTitles);
+  registerFavorites(reply.answer.understood.flatMap((favorite) => {
     const title = meaningOf(favorite);
     return title ? [{ title, themes: favorite.themes }] : [];
   }));
-  return candidates;
+  return reply;
 }
 
-export function fetchPicks(card: MembershipCard, wallIds: readonly string[]): Promise<Picks | undefined> {
+export function fetchPicks(card: MembershipCard, wallIds: readonly string[]): Promise<Reply<Picks>> {
   const { favorites, experience, moods } = card;
   const candidates = wallIds.map(getTitle).map(({ id, title, themes, fame, blurb }) => ({
     id, title, themes: [...themes], fame, summary: blurb,

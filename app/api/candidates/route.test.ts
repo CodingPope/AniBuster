@@ -4,10 +4,18 @@ import { EMPTY_CARD } from "@/lib/card/card";
 import { POST } from "./route";
 
 const saved = vi.hoisted(() => new Map<string, unknown>());
+const counts = vi.hoisted(() => new Map<string, number>());
 vi.mock("@upstash/ratelimit", () => ({
   Ratelimit: class {
-    static slidingWindow() {}
-    limit = async () => ({ success: true, reset: 0 });
+    static slidingWindow = () => Infinity;
+    static fixedWindow = (max: number) => max;
+    constructor(private config: { limiter: number; prefix: string }) {}
+    limit = async (visitor: string) => {
+      const key = `${this.config.prefix}:${visitor}`;
+      const uses = (counts.get(key) ?? 0) + 1;
+      counts.set(key, uses);
+      return { success: uses <= this.config.limiter, reset: 1_800_000_000_000 };
+    };
   },
 }));
 vi.mock("@upstash/redis", () => ({
@@ -34,6 +42,7 @@ let understand: () => Response;
 
 beforeEach(() => {
   saved.clear();
+  counts.clear();
   for (const name of ["OPENAI_API_KEY", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]) vi.stubEnv(name, "test");
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
@@ -51,12 +60,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function ask(favorites: string[]) {
+function post(favorites: string[], ip = "203.0.113.1") {
   const request = new NextRequest("http://localhost/api/candidates", {
-    method: "POST", headers: { "x-forwarded-for": "203.0.113.1" }, body: JSON.stringify({ ...EMPTY_CARD, favorites }),
+    method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify({ ...EMPTY_CARD, favorites }),
   });
-  return (await POST(request)).json();
+  return POST(request);
 }
+const ask = async (favorites: string[]) => (await post(favorites)).json();
 
 it("tries again after the typo check fails, instead of reusing the answer", async () => {
   suggestions = [{ title: "Death Note", year: 2006 }];
@@ -70,4 +80,19 @@ it("tries again after the typo check fails, instead of reusing the answer", asyn
 it("keeps the good AniList entries when one is malformed", async () => {
   suggestions = [{ title: "Good One", year: 2010 }, { title: "Odd One", year: 2010 }];
   expect((await ask(["Breaking Bad", "Dark", "Severance"])).ids).toEqual(["anilist-900001"]);
+});
+
+it("gives each visitor 10 searches a day, and doesn't count saved answers", async () => {
+  suggestions = [{ title: "Death Note", year: 2006 }];
+  understand = () => aiAnswer({ favorites: [] });
+  const card = (search: number) => ["Breaking Bad", "Dark", `Show ${search}`];
+  for (let search = 1; search <= 10; search++) {
+    expect((await post(card(search))).status).toBe(200);
+    expect((await post(card(search))).status).toBe(200);
+  }
+  const refused = await post(card(11));
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toEqual({ dailyLimitResetsAt: 1_800_000_000_000 });
+  expect((await post(card(1))).status).toBe(200);
+  expect((await post(card(11), "203.0.113.2")).status).toBe(200);
 });
