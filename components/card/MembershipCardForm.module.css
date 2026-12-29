@@ -35,20 +35,26 @@
   color: var(--ink);
 }
 
-/* Paper sealed between two sheets of clear plastic. The outer edge is plastic only. */
+/* Paper sealed between two sheets of clear plastic. The outer rim is plastic only, melted together. */
 .card {
+  --rim: 13px;
   position: relative;
-  max-width: 660px;
+  max-width: 664px;
   margin: 0 auto 46px;
-  padding: 11px;
-  border-radius: 20px;
-  background: linear-gradient(150deg, rgba(240, 246, 255, 0.72), rgba(170, 186, 222, 0.42) 30% 68%, rgba(235, 242, 255, 0.68));
+  padding: var(--rim);
+  border-radius: 24px;
+  background:
+    url("/textures/laminate.webp") 0 0 / 170px,
+    linear-gradient(150deg, rgba(236, 241, 252, 0.82), rgba(150, 164, 204, 0.6) 26% 70%, rgba(226, 234, 252, 0.78));
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.75),
-    inset 0 2px 2px rgba(255, 255, 255, 0.9),
-    inset 0 -2px 3px rgba(20, 30, 80, 0.4),
-    0 2px 3px rgba(0, 0, 0, 0.5),
-    0 22px 34px rgba(2, 5, 24, 0.65);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.85),
+    inset 0 3px 2px -1px #fff,
+    inset 3px 0 3px -2px rgba(255, 255, 255, 0.9),
+    inset -2px -3px 4px -1px rgba(14, 22, 70, 0.55),
+    0 1px 0 #7584b4,
+    0 3px 0 #38457a,
+    0 4px 3px rgba(0, 0, 0, 0.55),
+    0 26px 36px rgba(1, 3, 18, 0.72);
 }
 .card[data-stamped] {
   z-index: 50;
@@ -60,8 +66,11 @@
   border-radius: 11px;
   overflow: clip;
   box-shadow:
-    0 0 0 1px rgba(60, 50, 20, 0.35),
-    inset 0 0 26px rgba(130, 98, 36, 0.2);
+    0 0 0 1px rgba(60, 50, 20, 0.45),
+    0 0 0 2.5px rgba(255, 255, 255, 0.42),
+    0 0 5px 3px rgba(16, 26, 80, 0.35),
+    inset 0 120px 90px -90px rgba(255, 254, 246, 0.75),
+    inset 0 0 26px rgba(110, 84, 36, 0.24);
 }
 /* Light on the laminate. It stays in the corner and along the sides, off the words. */
 .card::after {
@@ -71,8 +80,9 @@
   border-radius: inherit;
   pointer-events: none;
   background:
-    linear-gradient(150deg, rgba(255, 255, 255, 0.4), transparent 90px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.5), transparent 1.6% 98.4%, rgba(255, 255, 255, 0.4));
+    linear-gradient(128deg, rgba(255, 255, 255, 0.55) 16px, rgba(255, 255, 255, 0.12) 44px, transparent 45px 56px, rgba(255, 255, 255, 0.2) 57px 66px, transparent 67px),
+    linear-gradient(308deg, rgba(255, 255, 255, 0.4) 14px, rgba(255, 255, 255, 0.08) 34px, transparent 35px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.4), transparent 7px calc(100% - 7px), rgba(255, 255, 255, 0.35));
 }
 
 .head {
@@ -114,6 +124,10 @@
   height: 34px;
 }
 @media (max-width: 430px) {
+  .card {
+    --rim: 10px;
+    border-radius: 20px;
+  }
   .head h2 {
     padding-inline: 14px 56px;
   }
@@ -173,8 +187,20 @@
   display: none;
 }
 .submit {
-  font-size: 25px;
-  min-height: 60px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 27px;
+  min-height: 62px;
+  color: var(--blue-dark);
+}
+.submit svg {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
 }
 
 .more summary {

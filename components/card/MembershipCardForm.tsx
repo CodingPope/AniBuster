@@ -128,7 +128,10 @@ export function MembershipCardForm({ card, onChange, onShrink, shrinkTargetRef, 
             />
             <MoreOptions card={card} onChange={onChange} />
             <p className={styles.error} id="form-error" role="alert">{error}</p>
-            <Button type="submit" variant="primary" className={styles.submit}>Find my three</Button>
+            <Button type="submit" variant="primary" className={styles.submit}>
+              Find my three
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" /></svg>
+            </Button>
           </form>
         </div>
         {isStamped && <div ref={stampRef} className={styles.stamp}>MEMBER</div>}
