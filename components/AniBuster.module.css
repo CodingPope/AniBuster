@@ -5,7 +5,9 @@
   min-height: calc(100lvh - 150px);
   margin: auto;
   box-shadow:
-    inset 1px 0 0 rgba(255, 255, 255, 0.25),
-    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 1px 0 0 rgba(255, 255, 255, 0.3),
+    inset -1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 26px 0 24px -20px rgba(2, 5, 24, 0.75),
+    inset -26px 0 24px -20px rgba(2, 5, 24, 0.75),
     0 0 40px rgba(0, 0, 0, 0.7);
 }

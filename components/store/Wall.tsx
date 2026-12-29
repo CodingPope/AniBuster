@@ -78,6 +78,8 @@ export function Wall({ session, wallRef, cellRefs, freshPullRef, onChoose, onFre
       <div className={styles.wall}>
         {session.cells.map((cell, index) => (
           <div key={index} className={styles.cell}>
+            <span className={styles.panel} />
+            <span className={styles.shelf} />
             <div className={styles.back}>
               <div
                 className={styles.spot}
