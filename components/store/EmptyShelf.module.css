@@ -3,9 +3,10 @@
   min-height: 62vh;
   padding: 10px 0 60px;
 }
-.empty {
+.scene .empty {
+  --stripes: none; /* the heading needs the whole width */
   width: min(92%, 540px);
-  margin: 0 auto;
+  margin: 26px auto 0;
   padding-bottom: 26px;
   display: grid;
   gap: 12px;
