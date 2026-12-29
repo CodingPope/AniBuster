@@ -44,7 +44,7 @@ it("accepts a full card and needs enough favorites", () => {
 
 describe("titles from the server", () => {
   const listed = (url: string) => ({
-    ...TITLES[0], listing: { coverUrl: "https://example.com/a.jpg", streaming: [{ site: "Netflix", url }] },
+    ...TITLES[0], listing: { coverUrl: "https://example.com/a.jpg", streaming: [{ site: "Netflix", url }], hasOtherStreaming: false },
   });
 
   it("arrive with every field intact", () => {

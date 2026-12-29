@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { AnimeTitle, ArtName, ContentWarning, StoryStatus, Theme } from "@/lib/catalog/types";
 import { hash } from "@/lib/hash";
-import { ExternalLinksSchema, LINK_FIELDS, streamingLinks } from "./streaming";
+import { ExternalLinksSchema, LINK_FIELDS, streamingOn } from "./streaming";
 
 /** Turns an AniList entry into one of our titles. Nothing is guessed. A title with missing facts is dropped. */
 
 // AniList returns null voice actors unless the character's node is asked for too.
 export const MEDIA_FIELDS = `
   id isAdult format status source episodes duration popularity genres
-  title { english romaji }
+  title { english romaji } synonyms
   startDate { year }
   coverImage { extraLarge }
   description(asHtml: false)
@@ -30,6 +30,7 @@ export const MediaSchema = z.object({
   popularity: z.number().nullable(),
   genres: z.array(z.string()),
   title: z.object({ english: z.string().nullable(), romaji: z.string().nullable() }),
+  synonyms: z.array(z.string().nullable()).nullable(),
   startDate: z.object({ year: z.number().nullable() }),
   coverImage: z.object({ extraLarge: z.url() }),
   description: z.string().nullable(),
@@ -97,9 +98,10 @@ function storyStatusOf(media: Media): StoryStatus {
   if (isRunning(media.status) || hasNextPart) return "ongoing";
   if (hasRelated(media, "SOURCE", ({ status }) => isRunning(status))) return "unfinished";
 
-  const hasSequel = hasRelated(media, "SEQUEL", ({ type }) => type === "ANIME");
+  const isOneOfSeveral = ["SEQUEL", "PREQUEL"].some((relation) =>
+    hasRelated(media, relation, ({ type }) => type === "ANIME"));
   const standsAlone = media.source === "ORIGINAL" || media.format === "MOVIE";
-  return standsAlone && !hasSequel ? "complete" : "unknown";
+  return standsAlone && !isOneOfSeveral ? "complete" : "unknown";
 }
 
 function fameOf(popularity: number): AnimeTitle["fame"] {
@@ -133,8 +135,10 @@ export function toAnimeTitle(media: Media): AnimeTitle | undefined {
   const episodes = media.episodes ?? (media.nextAiringEpisode ? media.nextAiringEpisode.episode - 1 : 0);
   const themes = themesOf(media);
   const blurb = cleanDescription(media.description ?? "");
-  const isLaterSeason = hasRelated(media, "PREQUEL", ({ format }) => format === "TV");
-  if (media.isAdult !== false || media.status === "NOT_YET_RELEASED" || isLaterSeason) return;
+  const isFilm = media.format === "MOVIE";
+  // A series can follow a film and still be the place to start, so films only count before other films.
+  const isLaterPart = hasRelated(media, "PREQUEL", ({ format }) => format === "TV" || (isFilm && format === "MOVIE"));
+  if (media.isAdult !== false || media.status === "NOT_YET_RELEASED" || isLaterPart) return;
   if (!name || !year || !episodes || !media.duration || !themes.length || !blurb) return;
 
   const id = `anilist-${media.id}`;
@@ -144,7 +148,10 @@ export function toAnimeTitle(media: Media): AnimeTitle | undefined {
     id,
     anilistId: media.id,
     title: name,
+    alsoKnownAs: [media.title.english, media.title.romaji, ...(media.synonyms ?? [])]
+      .flatMap((other) => (other && other !== name ? [other] : [])),
     year,
+    isFilm,
     episodes,
     episodesLabel: hasMoreSeasons ? `${episodes} episodes, then sequels` : undefined,
     minutesPerEpisode: media.duration,
@@ -157,6 +164,6 @@ export function toAnimeTitle(media: Media): AnimeTitle | undefined {
     warnings: warningsOf(media),
     blurb,
     staffLine: `AniList lists it under ${joinWords(themes.slice(0, 3).map((theme) => theme.toLowerCase()))}.`,
-    listing: { coverUrl: media.coverImage.extraLarge, streaming: streamingLinks(media.externalLinks) },
+    listing: { coverUrl: media.coverImage.extraLarge, ...streamingOn(media.externalLinks) },
   };
 }

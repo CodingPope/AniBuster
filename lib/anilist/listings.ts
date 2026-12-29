@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { TITLES, type Listing } from "@/lib/catalog";
 import { AniListError, queryAniList } from "./client";
-import { ExternalLinksSchema, LINK_FIELDS, streamingLinks } from "./streaming";
+import { ExternalLinksSchema, LINK_FIELDS, streamingOn } from "./streaming";
+import { validEntries } from "./validEntries";
 
 /** Listings and streaming links for the sample titles, by title id. */
 export type Listings = Readonly<Partial<Record<string, Listing>>>;
@@ -10,16 +11,14 @@ const ONE_DAY_IN_SECONDS = 60 * 60 * 24;
 const DEFAULT_RETRY_SECONDS = 60;
 const PAGE_SIZE = 50; // the most AniList returns per page
 
-const PageSchema = z.object({
-  media: z.array(
-    z.object({
-      id: z.number(),
-      coverImage: z.object({ extraLarge: z.url() }),
-      externalLinks: ExternalLinksSchema,
-    }),
-  ),
+const EntrySchema = z.object({
+  id: z.number(),
+  coverImage: z.object({ extraLarge: z.url() }),
+  externalLinks: ExternalLinksSchema,
 });
-const ResponseSchema = z.object({ data: z.record(z.string(), PageSchema) });
+const ResponseSchema = z.object({
+  data: z.record(z.string(), z.object({ media: z.array(z.unknown()) })),
+});
 
 /** Asks for every page at once, so the whole catalog costs one request. */
 function buildQuery(pageCount: number): string {
@@ -42,9 +41,9 @@ async function requestListings(): Promise<Listings> {
   const { data } = ResponseSchema.parse(response);
   const listings = new Map(
     Object.values(data).flatMap(({ media }) =>
-      media.map(({ id, coverImage, externalLinks }): [number, Listing] => [
+      validEntries(media, EntrySchema).map(({ id, coverImage, externalLinks }): [number, Listing] => [
         id,
-        { coverUrl: coverImage.extraLarge, streaming: streamingLinks(externalLinks) },
+        { coverUrl: coverImage.extraLarge, ...streamingOn(externalLinks) },
       ]),
     ),
   );

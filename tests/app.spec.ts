@@ -66,6 +66,21 @@ test.describe("membership card", () => {
     await expect(page.getByRole("button", { name: "Remove Interstellar" })).toBeVisible();
   });
 
+  test("adds a match after the phone keyboard closes", async ({ page }) => {
+    await page.goto("/");
+    const input = page.getByRole("combobox", { name: "Your favorites" });
+    await input.fill("zombie");
+    const option = page.getByRole("option", { name: "Zombieland Movie, 2009" });
+    await expect(option).toBeVisible();
+    await input.blur();
+    await option.click();
+    await expect(page.getByRole("button", { name: "Remove Zombieland" })).toBeVisible();
+
+    await input.fill("zombie");
+    await page.getByRole("heading", { name: "Membership card" }).click();
+    await expect(page.getByRole("listbox", { name: "Matches" })).toBeHidden();
+  });
+
   test("allows two moods at most", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("checkbox", { name: "Dark" }).check();
@@ -102,12 +117,13 @@ test.describe("AI picks", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
 
   const NEW_TITLE = {
-    id: "anilist-1", anilistId: 1, title: "Brand New Show", year: 2020, episodes: 12, minutesPerEpisode: 24,
+    id: "anilist-1", anilistId: 1, title: "Brand New Show", year: 2020, isFilm: false, episodes: 12, minutesPerEpisode: 24,
     status: "unknown", fame: 3, beginnerFriendly: false, dubbed: null, art: "moon", themes: ["Dark"], warnings: [],
     blurb: "A show that is not in the samples.", staffLine: "AniList lists it under dark.",
     listing: {
       coverUrl: "https://s4.anilist.co/new.jpg",
       streaming: ["Netflix", "Hulu"].map((site) => ({ site, url: `https://${site}.example/` })),
+      hasOtherStreaming: false,
     },
   };
 
@@ -188,6 +204,35 @@ test.describe("AI picks", () => {
     await expect(page.getByRole("button", { name: "Remove Breaking Bad" })).toBeVisible();
   });
 
+  test("doesn't base reasons on favorites nobody recognizes", async ({ page }) => {
+    const favorites = ["asdfgh", "qwerty", "zxcvbn"];
+    await page.route("/api/candidates", (route) =>
+      route.fulfill({
+        json: {
+          ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
+          understood: favorites.map((typed) => ({ typed, title: null, themes: [] })),
+        },
+      }));
+    await page.goto("/");
+    await addFavorites(page, favorites);
+    await page.getByRole("button", { name: "Find my three" }).click();
+    await expect(page.getByRole("main").getByText(/We went by the rest of your card/)).toBeVisible({ timeout: 20_000 });
+    await pickCases(page).first().click();
+    await expect(page.getByRole("dialog").getByText(/asdfgh|qwerty|zxcvbn/)).toHaveCount(0);
+  });
+
+  test("credits the AI for the wall when only its picks fail", async ({ page }) => {
+    await page.route("/api/candidates", (route) =>
+      route.fulfill({ json: { ids: ["monster", "death-note", "odd-taxi"], newTitles: [], understood: [] } }));
+    await openStore(page);
+    await expect(pickCases(page)).toHaveCount(3);
+    await pickCases(page).first().click();
+    await page.getByRole("button", { name: "Watch this" }).click();
+    await page.getByRole("button", { name: "Print my receipt" }).click();
+    await page.getByText(/^Picked from/).click();
+    await expect(page.getByText(/AI suggested titles for your card.*Simple theme matching chose all of your picks/)).toBeVisible();
+  });
+
   test("shows a loader until the picks arrive", async ({ page }) => {
     let answer = () => {};
     const isAnswered = new Promise<void>((resolve) => (answer = resolve));
@@ -259,6 +304,7 @@ test("leaving during a swap brings back the picks from before it", async ({ page
   await page.getByRole("button", { name: "Back to my picks" }).click();
   await expect(pickCases(page)).toHaveCount(3);
   expect(await pickNames(page)).toEqual(picks);
+  await expect(page.getByRole("main").getByText("Tap a case to flip it over.")).toBeVisible();
 });
 
 test.describe("in the store", () => {
@@ -331,6 +377,18 @@ test.describe("in the store", () => {
     expect(await pickNames(page)).toEqual(picks);
     await page.getByRole("button", { name: "Swap all three" }).click();
     await expect.poll(async () => (await pickNames(page)).filter((name) => picks.includes(name))).toEqual([]);
+  });
+
+  test("follows an edited card after going back to the picks", async ({ page }) => {
+    const picks = await pickNames(page);
+    await page.getByRole("button", { name: "Your card" }).click();
+    await page.getByRole("radio", { name: /One night/ }).check();
+    await page.getByRole("button", { name: "Back to my picks" }).click();
+    expect(await pickNames(page)).toEqual(picks);
+    await expect(page.getByRole("main").getByText(/The wall now follows your new card/)).toBeVisible();
+    await page.getByRole("button", { name: "Swap all three" }).click();
+    await expect.poll(async () => (await pickNames(page)).filter((name) => !picks.includes(name)).length).toBe(3);
+    await expect(pickCases(page).getByText("One night")).toHaveCount(3);
   });
 
   test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {

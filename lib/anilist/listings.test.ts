@@ -12,8 +12,8 @@ const media = (titleId: string) => ({
 const answer = () => Response.json({ data: { page1: { media: [media("akira")] }, page2: { media: [media("flcl")] } } });
 const streaming = [{ site: "Netflix", url: "https://netflix.example/1" }];
 const LISTINGS = {
-  akira: { coverUrl: "https://example.com/akira.jpg", streaming },
-  flcl: { coverUrl: "https://example.com/flcl.jpg", streaming },
+  akira: { coverUrl: "https://example.com/akira.jpg", streaming, hasOtherStreaming: false },
+  flcl: { coverUrl: "https://example.com/flcl.jpg", streaming, hasOtherStreaming: false },
 };
 
 beforeEach(async () => {
@@ -56,4 +56,10 @@ it("keeps the last listings when a later answer is unusable", async () => {
   vi.advanceTimersByTime(25 * 60 * 60 * 1000);
   expect(await fetchListings()).toEqual(LISTINGS);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("skips an entry without a cover and keeps the rest", async () => {
+  const media1 = [{ ...media("akira"), coverImage: { extraLarge: null } }, media("flcl")];
+  fetchMock.mockResolvedValueOnce(Response.json({ data: { page1: { media: media1 } } }));
+  expect(await fetchListings()).toEqual({ flcl: LISTINGS.flcl });
 });

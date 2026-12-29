@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { formatEpisodes, whereToStart } from "@/lib/catalog/describe";
 import { cleanDescription, toAnimeTitle, type Media } from "./facts";
 
 const media: Media = {
   id: 99088, isAdult: false, format: "ONA", status: "FINISHED", source: "MANGA", episodes: 8, duration: 60,
-  popularity: 111_048, genres: ["Mystery", "Sci-Fi"], title: { english: "PLUTO", romaji: "PLUTO" },
+  popularity: 111_048, genres: ["Mystery", "Sci-Fi"], title: { english: "PLUTO", romaji: "PLUTO" }, synonyms: [],
   startDate: { year: 2023 }, coverImage: { extraLarge: "https://example.com/pluto.jpg" },
   description: "A murder occurs.<br><br>(Source: Netflix)",
   tags: [
@@ -33,6 +34,22 @@ describe("toAnimeTitle", () => {
     expect(statusOf({ source: "ORIGINAL", ...related("SEQUEL", "ANIME", "TV", "FINISHED") })).toBe("unknown");
     expect(statusOf(related("SEQUEL", "ANIME", "TV", "NOT_YET_RELEASED"))).toBe("ongoing");
     expect(statusOf(related("SOURCE", "MANGA", "MANGA", "RELEASING"))).toBe("unfinished");
+  });
+
+  it("only calls films films", () => {
+    const labels = (changes: Partial<Media>) => {
+      const title = toAnimeTitle({ ...media, ...changes });
+      return title && [formatEpisodes(title), whereToStart(title)];
+    };
+    expect(labels({ format: "MOVIE", episodes: 1 })).toEqual(["Film", "It's a single film. Just press play."]);
+    expect(labels({ format: "OVA", episodes: 1 })).toEqual(["1 episode", "Start at episode 1."]);
+    expect(labels({ format: "TV", status: "RELEASING", episodes: null, nextAiringEpisode: { episode: 2 } })?.[0]).toBe("1 episode");
+  });
+
+  it("drops later films, and never calls part of a series complete", () => {
+    const afterFilm = related("PREQUEL", "ANIME", "MOVIE", "FINISHED");
+    expect(toAnimeTitle({ ...media, format: "MOVIE", ...afterFilm })).toBeUndefined();
+    expect(statusOf({ source: "ORIGINAL", ...afterFilm })).toBe("unknown");
   });
 
   it("doesn't claim there is no dub", () => {

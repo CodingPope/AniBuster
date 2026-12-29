@@ -1,3 +1,5 @@
+import { simplify } from "./names";
+
 export interface TitleOption {
   title: string;
   type: string;
@@ -5,16 +7,7 @@ export interface TitleOption {
 }
 
 const MIN_STRICT_MATCHES = 3;
-
-/** Ignores case, accents and punctuation, so "shogun" finds "Shōgun". */
-export function simplify(text: string): string {
-  return text
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[\p{Mark}'’]/gu, "")
-    .replace(/[^\p{Letter}\p{Number}]+/gu, " ")
-    .trim();
-}
+const MIN_JOINED_LENGTH = 4;
 
 /** Whether two words are within a number of edits. Swapped neighbors count as one edit. */
 function isWithin(a: string, b: string, limit: number): boolean {
@@ -55,6 +48,11 @@ function strictRank(query: string, title: string): number | undefined {
   if (title.startsWith(query)) return 1;
   if (` ${title}`.includes(` ${query}`)) return 2;
   if (title.includes(query)) return 3;
+  // "spiderman" for "Spider-Man". Short text would match across too many word breaks.
+  const joined = title.replaceAll(" ", "");
+  const joinedQuery = query.replaceAll(" ", "");
+  if (joined === joinedQuery) return 0;
+  if (joinedQuery.length >= MIN_JOINED_LENGTH && joined.startsWith(joinedQuery)) return 4;
 }
 
 const simplified = new WeakMap<TitleOption, string>();
@@ -68,7 +66,7 @@ function simpleTitle(option: TitleOption): string {
 export function searchTitles<Option extends TitleOption>(options: readonly Option[], text: string, max: number): Option[] {
   const query = simplify(text);
   if (!query) return [];
-  const byRank: Option[][] = [[], [], [], []];
+  const byRank: Option[][] = [[], [], [], [], []];
   for (const option of options) {
     const rank = strictRank(query, simpleTitle(option));
     if (rank !== undefined) byRank[rank].push(option);

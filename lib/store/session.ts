@@ -1,5 +1,6 @@
 import type { MembershipCard } from "@/lib/card/card";
-import { buildPool, PICK_ROLES, type PickRole, type StaffNote } from "@/lib/matching/matching";
+import { getTitle } from "@/lib/catalog";
+import { buildPool, fitsCard, PICK_ROLES, type PickRole, type StaffNote } from "@/lib/matching/matching";
 
 /** Everything on the wall and the picks shelf. All functions here are pure. */
 
@@ -15,6 +16,7 @@ export type WallCell =
 export interface Pick {
   titleId: string;
   role: PickRole | "Your pull";
+  chosenBy: "ai" | "matching" | "you";
   /** True while the case is still flying to the shelf. */
   inFlight: boolean;
 }
@@ -34,7 +36,10 @@ export interface StoreSession {
   stocked: readonly string[];
   picks: PickSlots;
   lockedId: string | null;
-  pickedBy: "ai" | "matching";
+  /** Where the wall's titles came from. Samples also fill any gaps the AI leaves. */
+  stockedBy: "ai" | "samples";
+  /** Favorites that aren't a title anyone knows, so no reason should mention them. */
+  unrecognized: readonly string[];
   /** The AI's reasons, by title id. Other titles get a note from theme matching. */
   notes: Readonly<Partial<Record<string, StaffNote>>>;
 }
@@ -66,7 +71,8 @@ export function createSession(
     stocked: [],
     picks: [null, null, null],
     lockedId: null,
-    pickedBy: "matching",
+    stockedBy: "samples",
+    unrecognized: [],
     notes: {},
   };
 }
@@ -161,4 +167,14 @@ export function relayout(session: StoreSession, isWide: boolean): StoreSession {
   });
 
   return { ...session, cells, pool: queue, stocked: addStocked(session.stocked, placed) };
+}
+
+/** Brings the wall in line with a card that changed. The picks stay, because someone may still want them. */
+export function applyCard(session: StoreSession, card: MembershipCard): StoreSession {
+  const fits = (id: string) => fitsCard(getTitle(id), card);
+  const pool = [...new Set([...session.pool, ...buildPool(card)])]
+    .filter((id) => fits(id) && !session.stocked.includes(id));
+  return coversOnWall(session)
+    .filter(({ titleId }) => !fits(titleId))
+    .reduce<StoreSession>((next, { index }) => stockCell(next, index, false), { ...session, pool });
 }

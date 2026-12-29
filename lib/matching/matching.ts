@@ -1,7 +1,8 @@
-import type { MembershipCard } from "@/lib/card/card";
+import { toEntry, type MembershipCard } from "@/lib/card/card";
 import { findFavorite, getTitle, TITLES, type AnimeTitle, type Theme } from "@/lib/catalog";
 import { hoursToWatch } from "@/lib/catalog/describe";
 import { hash } from "@/lib/hash";
+import { nameKey } from "@/lib/names";
 
 /** Simple theme matching. It fills swaps, and stands in for the AI when that can't be reached. */
 
@@ -30,8 +31,8 @@ export function fitsCard(title: AnimeTitle, card: MembershipCard): boolean {
   if (card.audio === "dub" && !title.dubbed) return false;
   if (title.warnings.some((warning) => card.avoid.includes(warning))) return false;
 
-  const name = title.title.toLowerCase();
-  return ![...card.favorites, ...card.seen].some((known) => known.toLowerCase() === name);
+  const known = new Set([...card.favorites, ...card.seen].map(nameKey));
+  return ![title.title, ...(title.alsoKnownAs ?? [])].some((name) => known.has(nameKey(toEntry(name))));
 }
 
 function scoreTitle(title: AnimeTitle, card: MembershipCard, taste: TasteProfile): number {

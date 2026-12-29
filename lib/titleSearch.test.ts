@@ -22,3 +22,10 @@ it("doesn't guess at short or unrelated words", () => {
   expect(search("drk")).toEqual([]);
   expect(search("asdfgh")).toEqual([]);
 });
+
+it("finds titles typed without their spaces or hyphens", () => {
+  const titles = ["No Country for Old Men", "12 Angry Men", "Men in Black", "X-Men", "X-Men: Apocalypse", "Spider-Man", "Star Wars"]
+    .map((title) => ({ title, type: "Movie" }));
+  const first = (text: string) => searchTitles(titles, text, 5)[0]?.title;
+  expect(["xmen", "spiderman", "starwars"].map(first)).toEqual(["X-Men", "Spider-Man", "Star Wars"]);
+});

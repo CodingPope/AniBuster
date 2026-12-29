@@ -45,7 +45,9 @@ export const AnimeTitleSchema: z.ZodType<AnimeTitle> = z.object({
   id: z.string(),
   anilistId: z.int(),
   title: z.string(),
+  alsoKnownAs: z.array(z.string()).optional(),
   year: z.int(),
+  isFilm: z.boolean(),
   episodes: z.int().positive(),
   episodesLabel: z.string().optional(),
   minutesPerEpisode: z.number().positive(),
@@ -62,6 +64,7 @@ export const AnimeTitleSchema: z.ZodType<AnimeTitle> = z.object({
   listing: z.object({
     coverUrl: z.url(),
     streaming: z.array(z.object({ site: z.enum(SERVICES), url: z.url({ protocol: /^https$/ }) })),
+    hasOtherStreaming: z.boolean(),
   }).optional(),
 });
 

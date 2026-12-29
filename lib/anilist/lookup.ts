@@ -2,10 +2,12 @@ import type { Redis } from "@upstash/redis";
 import { z } from "zod";
 import { TITLES } from "@/lib/catalog";
 import type { AnimeTitle } from "@/lib/catalog/types";
+import { nameKey } from "@/lib/names";
 import type { Suggestion } from "@/lib/recommendations/schema";
 import { queryAniList, requestsLeft } from "./client";
 import { MEDIA_FIELDS, MediaSchema, toAnimeTitle } from "./facts";
-import { matchSuggestion, normalizeName, SearchResultSchema } from "./matchTitle";
+import { matchSuggestion, SearchResultSchema } from "./matchTitle";
+import { validEntries } from "./validEntries";
 
 /** Each search counts toward the shared limit of 30 a minute, so one visitor can't use it all. */
 const MAX_SEARCHES = 12;
@@ -14,11 +16,14 @@ const RESERVED_REQUESTS = 6;
 const ID_TTL_SECONDS = 60 * 60 * 24 * 30;
 const NOT_FOUND = 0;
 
-const sampleIds = new Map(TITLES.map(({ title, anilistId }) => [normalizeName(title), anilistId]));
+const sampleIds = new Map(
+  TITLES.flatMap(({ title, alsoKnownAs = [], anilistId }) =>
+    [title, ...alsoKnownAs].map((name): [string, number] => [nameKey(name), anilistId])),
+);
 const sampleTitles = new Map(TITLES.map((title) => [title.anilistId, title]));
 
 const SearchResponseSchema = z.object({
-  data: z.record(z.string(), z.object({ media: z.array(SearchResultSchema) })),
+  data: z.record(z.string(), z.object({ media: z.array(z.unknown()) })),
 });
 const SavedIdsSchema = z.array(z.number().nullable().catch(null));
 const DetailsResponseSchema = z.object({ data: z.object({ Page: z.object({ media: z.array(z.unknown()) }) }) });
@@ -29,7 +34,7 @@ interface Lookup<Item> {
   isComplete: boolean;
 }
 
-const idKey = ({ title, year }: Suggestion) => `ani-buster:anilist-id:v1:${normalizeName(title)}:${year}`;
+const idKey = ({ title, year }: Suggestion) => `ani-buster:anilist-id:v1:${nameKey(title)}:${year}`;
 
 async function search(suggestions: readonly Suggestion[]): Promise<number[]> {
   const parameters = suggestions.map((_, index) => `$s${index}: String`).join(", ");
@@ -42,14 +47,14 @@ async function search(suggestions: readonly Suggestion[]): Promise<number[]> {
     await queryAniList(`query (${parameters}) { ${searches.join("\n")} }`, variables, { cost: suggestions.length }),
   );
   return suggestions.map((suggestion, index) =>
-    matchSuggestion(suggestion, data[`s${index}`]?.media ?? []) ?? NOT_FOUND);
+    matchSuggestion(suggestion, validEntries(data[`s${index}`]?.media ?? [], SearchResultSchema)) ?? NOT_FOUND);
 }
 
 /** Finds AniList ids, searching by name only for titles nobody has been suggested before. */
 async function findIds(suggestions: readonly Suggestion[], redis: Redis): Promise<Lookup<number>> {
   const ids = new Map<Suggestion, number>();
   for (const suggestion of suggestions) {
-    const id = sampleIds.get(normalizeName(suggestion.title));
+    const id = sampleIds.get(nameKey(suggestion.title));
     if (id) ids.set(suggestion, id);
   }
 
@@ -87,10 +92,7 @@ async function fetchTitles(ids: readonly number[]): Promise<Lookup<AnimeTitle>> 
   const query = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { ${MEDIA_FIELDS} } } }`;
   try {
     const { data } = DetailsResponseSchema.parse(await queryAniList(query, { ids }));
-    const found = data.Page.media.flatMap((entry) => {
-      const media = MediaSchema.safeParse(entry); // one odd entry shouldn't lose the rest
-      return (media.success && toAnimeTitle(media.data)) || [];
-    });
+    const found = validEntries(data.Page.media, MediaSchema).flatMap((media) => toAnimeTitle(media) ?? []);
     return { found, isComplete: true };
   } catch (error) {
     console.warn("AniList details failed, continuing with sample titles:", error);

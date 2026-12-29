@@ -44,13 +44,18 @@ export const EMPTY_CARD: MembershipCard = {
   avoid: [],
 };
 
+/** An entry the way the card stores it. */
+export function toEntry(value: string): string {
+  return value.trim().slice(0, MAX_ENTRY_LENGTH);
+}
+
 /** Adds a typed or chosen entry. Returns the same list if it is blank, a repeat or full. */
 export function addEntry(
   list: readonly string[],
   value: string,
   max: number,
 ): readonly string[] {
-  const entry = value.trim().slice(0, MAX_ENTRY_LENGTH);
+  const entry = toEntry(value);
   const isRepeat = list.some((item) => item.toLowerCase() === entry.toLowerCase());
   return !entry || isRepeat || list.length >= max ? list : [...list, entry];
 }

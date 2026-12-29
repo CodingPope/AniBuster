@@ -35,6 +35,8 @@ export interface StreamingLink {
 export interface Listing {
   coverUrl: string;
   streaming: readonly StreamingLink[];
+  /** True when it also streams somewhere we don't have a name for, which may be in the US. */
+  hasOtherStreaming: boolean;
 }
 
 export interface AnimeTitle {
@@ -42,8 +44,10 @@ export interface AnimeTitle {
   /** For a series with several seasons, this is the first one. */
   anilistId: number;
   title: string;
+  /** Other official names, so a favorite is recognized under any of them. */
+  alsoKnownAs?: readonly string[];
   year: number;
-  /** 1 means it is a film. */
+  isFilm: boolean;
   episodes: number;
   /** Shown instead of the exact count for shows that are still adding episodes. */
   episodesLabel?: string;

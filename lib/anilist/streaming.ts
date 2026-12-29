@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { StreamingLink } from "@/lib/catalog/types";
+import type { Listing } from "@/lib/catalog/types";
 import { SERVICES, type Service } from "@/lib/streaming/schema";
 
 export const LINK_FIELDS = "externalLinks { site url type isDisabled }";
@@ -20,6 +20,9 @@ const OUR_NAMES: Partial<Record<string, Service>> = {
   "Amazon Prime Video": "Prime Video", "Disney Plus": "Disney+", Max: "HBO Max", "Tubi TV": "Tubi",
 };
 
+/** Sites that don't serve the US. */
+const FOREIGN_SITES = ["Bilibili", "Bilibili TV", "iQ", "Niconico Video", "WeTV"];
+
 const serviceFor = (site: string) => OUR_NAMES[site] ?? SERVICES.find((service) => service === site);
 
 function secureUrl(value: string | null): URL | undefined {
@@ -29,17 +32,20 @@ function secureUrl(value: string | null): URL | undefined {
   return url.protocol === "https:" ? url : undefined;
 }
 
-/** One link per US service, best known first. AniList also lists sites for other countries. */
-export function streamingLinks(links: z.infer<typeof ExternalLinksSchema>): StreamingLink[] {
+/** One link per US service, best known first, and whether AniList lists any service we don't know. */
+export function streamingOn(links: z.infer<typeof ExternalLinksSchema>): Pick<Listing, "streaming" | "hasOtherStreaming"> {
   const byService = new Map<Service, string>();
+  let hasOtherStreaming = false;
   for (const { site, url: value, type, isDisabled } of links ?? []) {
     const service = serviceFor(site);
     const url = secureUrl(value);
-    if (type !== "STREAMING" || isDisabled || !service || !url || url.hostname.endsWith(".jp")) continue;
-    if (!byService.has(service)) byService.set(service, url.href);
+    if (type !== "STREAMING" || isDisabled || !url || url.hostname.endsWith(".jp") || FOREIGN_SITES.includes(site)) continue;
+    if (!service) hasOtherStreaming = true;
+    else if (!byService.has(service)) byService.set(service, url.href);
   }
-  return SERVICES.flatMap((site) => {
+  const streaming = SERVICES.flatMap((site) => {
     const url = byService.get(site);
     return url ? [{ site, url }] : [];
   });
+  return { streaming, hasOtherStreaming };
 }

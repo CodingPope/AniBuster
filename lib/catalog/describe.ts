@@ -44,8 +44,8 @@ export function formatHours(title: AnimeTitle): string {
 }
 
 export function formatEpisodes(title: AnimeTitle): string {
-  if (title.episodes === 1) return "Film";
-  return title.episodesLabel ?? `${title.episodes} episodes`;
+  if (title.isFilm) return "Film";
+  return title.episodesLabel ?? (title.episodes === 1 ? "1 episode" : `${title.episodes} episodes`);
 }
 
 export function formatAudio({ dubbed }: AnimeTitle): string {
@@ -55,7 +55,7 @@ export function formatAudio({ dubbed }: AnimeTitle): string {
 
 export function whereToStart(title: AnimeTitle): string {
   if (title.whereToStart) return title.whereToStart;
-  return title.episodes === 1
+  return title.isFilm
     ? "It's a single film. Just press play."
     : "Start at episode 1.";
 }

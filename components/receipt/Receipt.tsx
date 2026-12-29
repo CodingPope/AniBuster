@@ -9,7 +9,7 @@ import { formatEpisodes } from "@/lib/catalog/describe";
 import { BRAND_NAME } from "@/lib/brand";
 import { copyText } from "@/lib/copyText";
 import { shareText } from "@/lib/shareText";
-import { receiptText } from "@/lib/store/receipt";
+import { howPicked, receiptText } from "@/lib/store/receipt";
 import type { StoreSession } from "@/lib/store/session";
 import styles from "./Receipt.module.css";
 
@@ -66,11 +66,7 @@ export function Receipt({ session, onNewCard, onClose }: ReceiptProps) {
           <p>
             Every cover on your wall fit your card, and your three picks came from that wall.
           </p>
-          <p>
-            {session.pickedBy === "ai"
-              ? "AI suggested titles for your card, code checked new ones on AniList, and AI picked three from the wall."
-              : "The AI wasn't part of this one. Your picks came from our sample titles and simple theme matching."}
-          </p>
+          <p>{howPicked(session)}</p>
         </details>
         <div className={styles.actions}>
           <Button variant="primary" onClick={(event) => handleShare(event.currentTarget.parentElement ?? document.body)}>

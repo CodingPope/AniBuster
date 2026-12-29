@@ -1,4 +1,4 @@
-import type { StreamingLink } from "@/lib/catalog/types";
+import type { Listing } from "@/lib/catalog/types";
 import type { Service, StreamingReport } from "./schema";
 
 export type StreamingLookup =
@@ -23,9 +23,11 @@ export type Availability =
 /**
  * Combines the AI's search with AniList's links. The search knows what works in the US,
  * and AniList has the direct links. A search that finds nothing only counts if AniList agrees,
- * because wrongly saying "not streaming" would put people off a good pick.
+ * because wrongly saying "not streaming" would put people off a good pick. No listing means
+ * AniList couldn't be reached, which isn't agreement.
  */
-export function availabilityOf(lookup: StreamingLookup, links: readonly StreamingLink[]): Availability {
+export function availabilityOf(lookup: StreamingLookup, listing: Listing | undefined): Availability {
+  const links = listing?.streaming ?? [];
   if (lookup.status === "checking") return { status: "checking" };
   if (lookup.status === "failed") return { status: "unconfirmed", services: links };
 
@@ -37,5 +39,6 @@ export function availabilityOf(lookup: StreamingLookup, links: readonly Streamin
       sourceUrl,
     };
   }
-  return links.length ? { status: "unconfirmed", services: links } : { status: "not streaming" };
+  const isAgreed = listing && !links.length && !listing.hasOtherStreaming;
+  return isAgreed ? { status: "not streaming" } : { status: "unconfirmed", services: links };
 }

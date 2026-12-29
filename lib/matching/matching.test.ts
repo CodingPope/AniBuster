@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_CARD, type MembershipCard } from "@/lib/card/card";
+import { addEntry, EMPTY_CARD, MAX_SEEN, type MembershipCard } from "@/lib/card/card";
 import { getTitle, TITLES } from "@/lib/catalog";
 import { hoursToWatch } from "@/lib/catalog/describe";
 import { buildPool, choosePicks, fitsCard, staffNote } from "./matching";
@@ -25,6 +25,21 @@ describe("fitsCard", () => {
     expect(fitsCard(deathNote, { ...card, favorites: ["Death Note"] })).toBe(false);
     expect(fitsCard(deathNote, { ...card, avoid: ["Self-harm or suicide"] })).toBe(false);
     expect(fitsCard(getTitle("vinland-saga"), { ...card, completeOnly: true })).toBe(false);
+  });
+
+  it("knows a favorite under any of its names", () => {
+    const demonSlayer = getTitle("demon-slayer");
+    for (const name of ["Demon Slayer: Kimetsu no Yaiba", "kimetsu no yaiba", "demon-slayer"]) {
+      expect(fitsCard(demonSlayer, { ...card, favorites: [name] })).toBe(false);
+    }
+    const vivy = { ...demonSlayer, title: "Vivy -Fluorite Eye's Song-" };
+    expect(fitsCard(vivy, card)).toBe(true);
+    expect(fitsCard(vivy, { ...card, favorites: ["Vivy: Fluorite Eye\u2019s Song"] })).toBe(false);
+  });
+
+  it("remembers a seen title that is too long for the card to store whole", () => {
+    const title = "I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability";
+    expect(fitsCard({ ...getTitle("demon-slayer"), title }, { ...card, seen: addEntry([], title, MAX_SEEN) })).toBe(false);
   });
 });
 

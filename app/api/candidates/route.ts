@@ -25,12 +25,18 @@ Give the official English title and the year it first came out.`;
 
 const UNDERSTAND = `The user's JSON lists shows, movies or anime that someone typed as favorites.
 For each one, repeat it exactly in "typed". In "title", give the full official title it most likely means, fixing typos and
-abbreviations. Use null if it doesn't look like any real title. In "themes", give the 3 or 4 that define it best, or none for null.`;
+abbreviations. A note like "(2003 movie)" says which version they mean. Use null if it doesn't look like any real title. In "themes", give the 3 or 4 that define it best, or none for null.`;
+
+interface Understanding {
+  understood: UnderstoodFavorite[];
+  /** False when the AI couldn't be asked, so the answer is worth another try. */
+  isComplete: boolean;
+}
 
 /** Works out favorites that aren't in our own list. The store still opens if this fails. */
-async function understand(favorites: readonly string[]): Promise<UnderstoodFavorite[]> {
+async function understand(favorites: readonly string[]): Promise<Understanding> {
   const unknown = favorites.filter((favorite) => !findFavorite(favorite));
-  if (!unknown.length) return [];
+  if (!unknown.length) return { understood: [], isComplete: true };
   try {
     const answer = await askModel({
       name: "understood_favorites",
@@ -38,10 +44,10 @@ async function understand(favorites: readonly string[]): Promise<UnderstoodFavor
       data: { favorites: unknown },
       answer: UnderstoodSchema,
     });
-    return answer.favorites.filter(({ typed }) => unknown.includes(typed));
+    return { understood: answer.favorites.filter(({ typed }) => unknown.includes(typed)), isComplete: true };
   } catch (error) {
     console.warn("Favorites are used as typed:", error);
-    return [];
+    return { understood: [], isComplete: false };
   }
 }
 
@@ -51,7 +57,7 @@ export const POST = aiEndpoint({
   input: CardSchema,
   output: CandidatesSchema,
   async answer(card, redis) {
-    const [{ suggestions }, understood] = await Promise.all([
+    const [{ suggestions }, { understood, isComplete: isUnderstood }] = await Promise.all([
       askModel({ name: "anime_suggestions", instructions: INSTRUCTIONS, data: card, answer: SuggestionsSchema }),
       understand(card.favorites),
     ]);
@@ -64,7 +70,7 @@ export const POST = aiEndpoint({
     );
     return {
       result: { ids: titles.map(({ id }) => id), newTitles: titles.filter(({ listing }) => listing), understood },
-      canCache: isComplete,
+      canCache: isComplete && isUnderstood,
     };
   },
 });

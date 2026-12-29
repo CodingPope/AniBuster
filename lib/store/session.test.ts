@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CARD, type MembershipCard } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
-import { receiptText } from "./receipt";
+import { howPicked, receiptText } from "./receipt";
 import {
-  coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
-  setPick, stockCell, titleCellIndexes, turnSpineOut, type StoreSession,
+  applyCard, coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
+  setPick, stockCell, titleCellIndexes, turnSpineOut, type Pick, type StoreSession,
 } from "./session";
+import { fitsCard } from "@/lib/matching/matching";
 import { planSwap } from "./swapReasons";
 
 const card: MembershipCard = { ...EMPTY_CARD, favorites: ["Breaking Bad", "Severance", "Dark"] };
@@ -35,7 +36,7 @@ describe("pulling a case", () => {
   it("leaves a gap that the case can go back to", () => {
     const before = stockedSession();
     const { index, titleId } = coversOnWall(before)[4];
-    const after = pullToShelf(before, 1, { titleId, role: "Wild card", inFlight: false });
+    const after = pullToShelf(before, 1, { titleId, role: "Wild card", chosenBy: "ai", inFlight: false });
     expect(after.cells[index]).toEqual({ kind: "title", face: "out", titleId });
     expect(after.picks[1]?.titleId).toBe(titleId);
     expect(findReturnCell(after, titleId)).toBe(index);
@@ -47,7 +48,7 @@ describe("relayout", () => {
   it("keeps picks and never loses or repeats a title", () => {
     const wide = stockedSession();
     const { titleId } = coversOnWall(wide)[0];
-    const session = pullToShelf(wide, 0, { titleId, role: "Safe bet", inFlight: false });
+    const session = pullToShelf(wide, 0, { titleId, role: "Safe bet", chosenBy: "ai", inFlight: false });
     const narrow = relayout(session, false);
     const everything = [titleId, ...coversOnWall(narrow).map((cover) => cover.titleId), ...narrow.pool];
     expect(narrow.picks).toEqual(session.picks);
@@ -77,10 +78,38 @@ describe("planSwap", () => {
 describe("receiptText", () => {
   it("lists the picks and marks the one being watched", () => {
     const session = setPick({ ...stockedSession(), lockedId: "death-note" }, 0, {
-      titleId: "death-note", role: "Safe bet", inFlight: false,
+      titleId: "death-note", role: "Safe bet", chosenBy: "ai", inFlight: false,
     });
     expect(receiptText(session)).toBe(
       "My Ani-Buster picks\nSafe bet: Death Note (about 14 hours) *watching this one*\nPicked from 18 titles on my wall",
     );
+  });
+});
+
+describe("howPicked", () => {
+  const pick = (chosenBy: Pick["chosenBy"]): Pick => ({ titleId: "monster", role: "Safe bet", chosenBy, inFlight: false });
+  const base = { ...stockedSession(), stockedBy: "ai" } as const;
+
+  it("credits whoever chose the picks on the shelf", () => {
+    expect(howPicked({ ...base, picks: [pick("ai"), pick("ai"), pick("ai")] })).toMatch(/AI suggested titles.* AI chose all of your picks from it\.$/);
+    expect(howPicked({ ...base, picks: [pick("matching"), pick("matching"), pick("matching")] })).toMatch(/AI suggested titles.* Simple theme matching chose all/);
+    expect(howPicked({ ...base, picks: [pick("ai"), pick("matching"), pick("you")] })).toMatch(
+      /AI chose 1, simple theme matching chose 1 and you chose 1\.$/,
+    );
+  });
+});
+
+describe("applyCard", () => {
+  it("removes covers that no longer fit, and keeps the picks", () => {
+    const wall = stockedSession();
+    const { titleId } = coversOnWall(wall)[0];
+    const session = pullToShelf(wall, 0, { titleId, role: "Safe bet", chosenBy: "ai", inFlight: false });
+    const edited: MembershipCard = { ...card, time: "night", avoid: ["Gore"] };
+    const next = applyCard(session, edited);
+    const offered = [...coversOnWall(next).map((cover) => cover.titleId), ...next.pool];
+    expect(offered.length).toBeGreaterThan(0);
+    expect(offered.filter((id) => !fitsCard(getTitle(id), edited))).toEqual([]);
+    expect(new Set(offered).size).toBe(offered.length);
+    expect(next.picks).toEqual(session.picks);
   });
 });

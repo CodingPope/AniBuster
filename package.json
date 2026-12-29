@@ -9,8 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "update-favorites": "node scripts/update-favorites.mjs"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@upstash/ratelimit": "^2.0.6",

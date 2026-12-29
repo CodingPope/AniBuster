@@ -15,6 +15,7 @@ import { PullDialog } from "@/components/store/PullDialog";
 import { Wall } from "@/components/store/Wall";
 import { useMembershipCard } from "@/hooks/useMembershipCard";
 import { useVideoStore } from "@/hooks/useVideoStore";
+import { recognizedOnly } from "@/lib/recommendations/favorites";
 import type { SlotIndex, SlotSelection } from "@/lib/store/session";
 import type { SwapReason } from "@/lib/store/swapReasons";
 
@@ -57,7 +58,7 @@ export function AniBuster() {
   function returnToPicks() {
     flushSync(() => setScreen("store"));
     window.scrollTo(0, 0);
-    refs.headingRef.current?.focus({ preventScroll: true });
+    store.resume();
   }
 
   function openDetails(slot: SlotIndex) {
@@ -87,7 +88,7 @@ export function AniBuster() {
           <CaseDetails
             pick={pick}
             note={session.notes[pick.titleId]}
-            card={card}
+            card={recognizedOnly(card, session.unrecognized)}
             openedFrom={dialog.openedFrom}
             onSwap={(reason) => swap([dialog.slot], reason)}
             onWatch={() => lockIn(dialog.slot)}

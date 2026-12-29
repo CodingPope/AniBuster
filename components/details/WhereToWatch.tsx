@@ -36,7 +36,7 @@ function Answer({ availability }: { availability: Availability }) {
         ? <ServiceIcons services={availability.services} />
         : <a href={availability.sourceUrl} target="_blank" rel="noreferrer">On a smaller service</a>;
     case "unconfirmed":
-      return availability.services.length ? <ServiceIcons services={availability.services} /> : "Couldn't check right now";
+      return availability.services.length ? <ServiceIcons services={availability.services} /> : "Couldn't confirm where it streams";
     default: {
       const _exhaustive: never = availability;
       return _exhaustive;
@@ -45,7 +45,7 @@ function Answer({ availability }: { availability: Availability }) {
 }
 
 export function WhereToWatch({ title, lookup }: { title: AnimeTitle; lookup: StreamingLookup }) {
-  const availability = availabilityOf(lookup, useListing(title)?.streaming ?? []);
+  const availability = availabilityOf(lookup, useListing(title));
   return (
     <div>
       <dt>{availability.status === "unconfirmed" ? "Where to watch" : "Where to watch in the US"}</dt>
