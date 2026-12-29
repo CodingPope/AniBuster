@@ -12,15 +12,25 @@
   background: var(--yellow) url("/textures/metal.webp") 0 0 / 300px;
   background-blend-mode: soft-light;
 }
-/* The front edge of a steel shelf, lit from above. */
+/* Paint chipped to bare metal around the rim. The image is wider than the border, so it takes up no room. */
+.worn {
+  border: 1px solid transparent;
+  border-image: url("/textures/wear.webp") 60 / 26px / 0 round;
+}
+/* A steel shelf, lit from above: the top you see a sliver of, then the front edge. */
 .rail {
+  composes: worn;
   background:
-    linear-gradient(rgba(255, 246, 200, 0.75), rgba(255, 255, 255, 0) 9%, rgba(90, 50, 0, 0) 62%, rgba(90, 50, 0, 0.42)),
+    linear-gradient(#ffe48a, #f0bd1c 5px, #8a6000 6px, rgba(255, 240, 180, 0.8) 7px, rgba(255, 255, 255, 0) 11px),
+    linear-gradient(transparent 55%, rgba(110, 62, 0, 0.34) 96%, rgba(60, 32, 0, 0.7)),
     url("/textures/metal.webp") 0 0 / 300px,
     var(--yellow);
-  background-blend-mode: normal, soft-light;
+  background-origin: border-box;
+  background-blend-mode: normal, normal, soft-light;
 }
 /* Molded black plastic. */
 .blackPlastic {
-  background: linear-gradient(90deg, #4c4f59, #0c0d11 1.4%, #26282f 2.8%, #08090c 4.6%, #17181d 52%, #0a0b0e 98%, #50535d);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.3), transparent 5% 92%, rgba(0, 0, 0, 0.5)),
+    linear-gradient(90deg, #6b6f7b, #0c0d11 1.2%, #3a3d46 2.6%, #0a0b0e 4.4%, #15161a 52%, #0a0b0e 97.6%, #5d616c);
 }
