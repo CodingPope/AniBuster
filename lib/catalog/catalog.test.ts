@@ -6,6 +6,7 @@ import { commitmentLabel, formatEpisodes, formatHours, whereToStart } from "./de
 describe("catalog", () => {
   it("has a unique id for every title", () => {
     expect(new Set(TITLES.map(({ id }) => id)).size).toBe(TITLES.length);
+    expect(new Set(TITLES.map(({ anilistId }) => anilistId)).size).toBe(TITLES.length);
   });
 
   it("describes length in plain words", () => {

@@ -18,6 +18,7 @@
   margin: 4px 0 12px;
 }
 .picks {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(8px, 3vw, 34px);
@@ -33,6 +34,7 @@
   min-height: 2.4em;
 }
 .role {
+  min-height: 1.5em;
   font-family: var(--display);
   font-size: clamp(12px, 3.2vw, 18px);
   margin-bottom: 6px;
@@ -67,10 +69,8 @@
   padding: 6px 12px;
   font-size: 14px;
 }
-.stand {
-  aspect-ratio: 5 / 7;
-  border: 3px dashed #a57e00;
-  border-radius: 5px;
+.emptySpot {
+  aspect-ratio: 5 / 7; /* holds the space, so nothing jumps when a case lands */
   display: grid;
   place-items: center;
   padding: 8px;

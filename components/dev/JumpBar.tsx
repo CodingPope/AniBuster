@@ -29,7 +29,7 @@ function fillCardIfNeeded() {
   if (cardStorage.get().favorites.length < MIN_FAVORITES) setSampleCard();
 }
 
-/** Jumps straight to any state while developing. It never ships: AniBuster only renders it in development. */
+/** Jumps straight to any state while developing. AniBuster only renders it in development, so it never ships. */
 export function JumpBar({ store, openCard, openStore, openDetails, lockIn, openReceipt }: JumpBarProps) {
   function open(options?: Parameters<VideoStore["start"]>[0]) {
     fillCardIfNeeded();

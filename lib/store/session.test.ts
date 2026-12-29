@@ -68,9 +68,9 @@ describe("isWallLow", () => {
 describe("planSwap", () => {
   it("clears longer or darker titles only when asked to", () => {
     const deathNote = getTitle("death-note");
-    expect(planSwap(deathNote, "long").alsoClear?.(getTitle("fruits-basket"))).toBe(true);
-    expect(planSwap(deathNote, "dark").alsoClear?.(getTitle("erased"))).toBe(true);
-    expect(planSwap(deathNote, "nope").alsoClear).toBeUndefined();
+    expect(planSwap(deathNote, "long").clearing?.matches(getTitle("fruits-basket"))).toBe(true);
+    expect(planSwap(deathNote, "dark").clearing?.matches(getTitle("erased"))).toBe(true);
+    expect(planSwap(deathNote, "nope").clearing).toBeUndefined();
   });
 });
 

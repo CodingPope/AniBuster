@@ -52,7 +52,7 @@
   overflow: hidden;
 }
 .art {
-  display: block;
+  position: relative;
   width: 78%;
   aspect-ratio: 1;
   margin-bottom: calc(var(--d) * 0.14);

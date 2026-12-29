@@ -6,12 +6,16 @@ import { Button, CloseButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { getTitle } from "@/lib/catalog";
 import { formatEpisodes } from "@/lib/catalog/describe";
+import { BRAND_NAME } from "@/lib/brand";
 import { copyText } from "@/lib/copyText";
+import { shareText } from "@/lib/shareText";
 import { receiptText } from "@/lib/store/receipt";
 import type { StoreSession } from "@/lib/store/session";
 import styles from "./Receipt.module.css";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" });
+const COPIED = "Copied. Go send it to someone.";
+const BLOCKED = "Your browser blocked copying. Try a screenshot.";
 
 interface ReceiptProps {
   session: StoreSession;
@@ -20,11 +24,19 @@ interface ReceiptProps {
 }
 
 export function Receipt({ session, onNewCard, onClose }: ReceiptProps) {
-  const [copyResult, setCopyResult] = useState("");
+  const [message, setMessage] = useState("");
 
   async function handleCopy(container: HTMLElement) {
     const copied = await copyText(receiptText(session), container);
-    setCopyResult(copied ? "Copied. Go send it to someone." : "Your browser blocked copying. Try a screenshot.");
+    setMessage(copied ? COPIED : BLOCKED);
+  }
+
+  async function handleShare(container: HTMLElement) {
+    const result = await shareText(
+      { title: `My ${BRAND_NAME} picks`, text: receiptText(session), url: window.location.origin },
+      container,
+    );
+    setMessage({ shared: "Shared.", copied: COPIED, cancelled: "", failed: BLOCKED }[result]);
   }
 
   return (
@@ -52,21 +64,22 @@ export function Receipt({ session, onNewCard, onClose }: ReceiptProps) {
         <details className={styles.reveal}>
           <summary>Picked from {session.stocked.length} titles on your wall</summary>
           <p>
-            The wall wasn&apos;t decoration. Every cover you saw was a real candidate for your card, and your three picks
-            came from it.
+            Every cover on your wall fit your card, and your three picks came from that wall.
           </p>
           <p>
-            This demo uses sample data and simple theme matching. In the finished app, AI suggests the titles, code
-            checks each one against real anime data, and then AI picks three from what&apos;s left.
+            {session.pickedBy === "ai"
+              ? "AI suggested titles for your card, code checked new ones on AniList, and AI picked three from the wall."
+              : "The AI wasn't part of this one. Your picks came from our sample titles and simple theme matching."}
           </p>
         </details>
         <div className={styles.actions}>
-          <Button variant="primary" onClick={(event) => handleCopy(event.currentTarget.parentElement ?? document.body)}>
-            Copy receipt
+          <Button variant="primary" onClick={(event) => handleShare(event.currentTarget.parentElement ?? document.body)}>
+            Share
           </Button>
+          <Button onClick={(event) => handleCopy(event.currentTarget.parentElement ?? document.body)}>Copy receipt</Button>
           <Button onClick={onNewCard}>New card</Button>
         </div>
-        <p className={styles.copyResult} role="status">{copyResult}</p>
+        <p className={styles.message} role="status">{message}</p>
       </div>
     </Modal>
   );

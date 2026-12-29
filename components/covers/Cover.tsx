@@ -2,6 +2,7 @@ import type { AnimeTitle } from "@/lib/catalog";
 import { classNames } from "@/lib/classNames";
 import { paletteFor, spineColor } from "@/lib/design/palette";
 import { CoverArt } from "./CoverArt";
+import { CoverImage } from "./CoverImage";
 import styles from "./Cover.module.css";
 
 /** Long words need smaller type to fit the width of a case. */
@@ -11,12 +12,21 @@ function titleSize(title: string): string | undefined {
   if (longestWord > 8 || title.length > 15) return styles.smaller;
 }
 
-export function Cover({ title, className }: { title: AnimeTitle; className?: string }) {
+interface CoverProps {
+  title: AnimeTitle;
+  /** Prints the name along the bottom, over the art, instead of only on drawn covers. */
+  hasLabel?: boolean;
+  className?: string;
+}
+
+export function Cover({ title, hasLabel = false, className }: CoverProps) {
   const { background, text } = paletteFor(title.id);
   return (
     <span className={classNames(styles.case, styles.plastic, className)} style={{ background, color: text }}>
       <CoverArt title={title} className={styles.art} />
-      <span className={classNames(styles.title, titleSize(title.title))}>{title.title}</span>
+      {!hasLabel && <span className={classNames(styles.title, titleSize(title.title))}>{title.title}</span>}
+      <CoverImage title={title} />
+      {hasLabel && <span className={styles.label}><span>{title.title}</span></span>}
     </span>
   );
 }

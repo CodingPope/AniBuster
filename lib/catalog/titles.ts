@@ -1,12 +1,13 @@
 import type { AnimeTitle } from "./types";
 
 /**
- * Sample data typed by hand for the demo. It has not been checked against
- * AniList, so treat every fact here as unverified.
+ * Sample data typed by hand for the demo. Only the AniList ids have been
+ * checked against AniList, so treat every other fact here as unverified.
  */
 export const TITLES: readonly AnimeTitle[] = [
   {
     id: "flcl",
+    anilistId: 227,
     title: "FLCL",
     year: 2000,
     episodes: 6,
@@ -24,6 +25,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "your-name",
+    anilistId: 21519,
     title: "Your Name",
     year: 2016,
     episodes: 1,
@@ -40,6 +42,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "a-silent-voice",
+    anilistId: 20954,
     title: "A Silent Voice",
     year: 2016,
     episodes: 1,
@@ -56,6 +59,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "spirited-away",
+    anilistId: 199,
     title: "Spirited Away",
     year: 2001,
     episodes: 1,
@@ -72,6 +76,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "princess-mononoke",
+    anilistId: 164,
     title: "Princess Mononoke",
     year: 1997,
     episodes: 1,
@@ -88,6 +93,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "perfect-blue",
+    anilistId: 437,
     title: "Perfect Blue",
     year: 1997,
     episodes: 1,
@@ -104,6 +110,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "paprika",
+    anilistId: 1943,
     title: "Paprika",
     year: 2006,
     episodes: 1,
@@ -120,6 +127,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "akira",
+    anilistId: 47,
     title: "Akira",
     year: 1988,
     episodes: 1,
@@ -136,6 +144,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "ghost-in-the-shell",
+    anilistId: 43,
     title: "Ghost in the Shell",
     year: 1995,
     episodes: 1,
@@ -152,6 +161,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "tokyo-godfathers",
+    anilistId: 759,
     title: "Tokyo Godfathers",
     year: 2003,
     episodes: 1,
@@ -168,6 +178,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "wolf-children",
+    anilistId: 12355,
     title: "Wolf Children",
     year: 2012,
     episodes: 1,
@@ -180,10 +191,11 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Tearjerker", "Found family", "Fantasy", "Slow burn"],
     warnings: [],
     blurb: "Hana's partner could turn into a wolf, and so can their two kids. After he dies, she moves to the country to raise them alone. Each child has to choose which life to live.",
-    staffLine: "It's really about a mother learning when to let go.",
+    staffLine: "It's about a mother learning when to let her kids choose for themselves.",
   },
   {
     id: "redline",
+    anilistId: 6675,
     title: "Redline",
     year: 2009,
     episodes: 1,
@@ -196,10 +208,11 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Action", "Sports", "Stylish", "Sci-fi"],
     warnings: ["Sexual content"],
     blurb: "JP races with a car, a huge haircut and no weapons. He qualifies for the deadliest race in the galaxy, held on a planet that wants everyone gone. The woman he likes is on the starting line too.",
-    staffLine: "It runs on pure speed, and nearly every frame is drawn by hand.",
+    staffLine: "The races are fast, and nearly every frame is drawn by hand.",
   },
   {
     id: "the-girl-who-leapt-through-time",
+    anilistId: 2236,
     title: "The Girl Who Leapt Through Time",
     year: 2006,
     episodes: 1,
@@ -216,6 +229,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "millennium-actress",
+    anilistId: 1033,
     title: "Millennium Actress",
     year: 2001,
     episodes: 1,
@@ -232,6 +246,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "devilman-crybaby",
+    anilistId: 98460,
     title: "Devilman Crybaby",
     year: 2018,
     episodes: 10,
@@ -248,6 +263,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "howl-s-moving-castle",
+    anilistId: 431,
     title: "Howl's Moving Castle",
     year: 2004,
     episodes: 1,
@@ -264,6 +280,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "cyberpunk-edgerunners",
+    anilistId: 120377,
     title: "Cyberpunk: Edgerunners",
     year: 2022,
     episodes: 10,
@@ -276,10 +293,11 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Sci-fi", "Dark", "Action", "Tearjerker", "Crime"],
     warnings: ["Gore", "Sexual content"],
     blurb: "After losing everything, David installs a military implant and joins a crew of outlaws. He is good at it. Every upgrade gets him closer to the edge his crew has seen others go over.",
-    staffLine: "A good kid keeps upgrading himself for the people he loves, and you can see the bill coming.",
+    staffLine: "A good kid keeps upgrading himself for the people he loves, and each upgrade costs him more.",
   },
   {
     id: "promare",
+    anilistId: 99425,
     title: "Promare",
     year: 2019,
     episodes: 1,
@@ -292,10 +310,11 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Action", "Sci-fi", "Funny", "Stylish"],
     warnings: [],
     blurb: "Galo is a rookie firefighter in a world where some people burst into flame. He arrests their leader, then learns what is being done to them. The two have to team up before the planet burns.",
-    staffLine: "It's a huge, silly, colorful action movie with its heart on its sleeve.",
+    staffLine: "It's a huge, colorful action movie that is happy to be silly.",
   },
   {
     id: "erased",
+    anilistId: 21234,
     title: "Erased",
     year: 2016,
     episodes: 12,
@@ -312,6 +331,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "the-night-is-short-walk-on-girl",
+    anilistId: 97917,
     title: "The Night Is Short, Walk on Girl",
     year: 2017,
     episodes: 1,
@@ -328,6 +348,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "look-back",
+    anilistId: 174788,
     title: "Look Back",
     year: 2024,
     episodes: 1,
@@ -344,6 +365,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "the-tatami-galaxy",
+    anilistId: 7785,
     title: "The Tatami Galaxy",
     year: 2010,
     episodes: 11,
@@ -360,6 +382,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "ping-pong-the-animation",
+    anilistId: 20607,
     title: "Ping Pong the Animation",
     year: 2014,
     episodes: 11,
@@ -372,10 +395,11 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Sports", "Coming of age", "Stylish", "Slow burn"],
     warnings: [],
     blurb: "Peco is a cocky table tennis star. His quiet friend Smile is better and won't admit it. One tournament season makes both of them decide why they play.",
-    staffLine: "The matches are really about talent, and what you owe to it.",
+    staffLine: "The matches are about talent and what you owe it.",
   },
   {
     id: "kids-on-the-slope",
+    anilistId: 12531,
     title: "Kids on the Slope",
     year: 2012,
     episodes: 12,
@@ -392,6 +416,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "puella-magi-madoka-magica",
+    anilistId: 9756,
     title: "Puella Magi Madoka Magica",
     year: 2011,
     episodes: 12,
@@ -409,6 +434,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "chainsaw-man",
+    anilistId: 127230,
     title: "Chainsaw Man",
     year: 2022,
     episodes: 12,
@@ -426,6 +452,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "barakamon",
+    anilistId: 20722,
     title: "Barakamon",
     year: 2014,
     episodes: 12,
@@ -442,6 +469,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "bocchi-the-rock",
+    anilistId: 130003,
     title: "Bocchi the Rock!",
     year: 2022,
     episodes: 12,
@@ -458,6 +486,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "cowboy-bebop",
+    anilistId: 1,
     title: "Cowboy Bebop",
     year: 1998,
     episodes: 26,
@@ -475,6 +504,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "samurai-champloo",
+    anilistId: 205,
     title: "Samurai Champloo",
     year: 2004,
     episodes: 26,
@@ -491,6 +521,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "death-note",
+    anilistId: 1535,
     title: "Death Note",
     year: 2006,
     episodes: 37,
@@ -507,6 +538,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "steins-gate",
+    anilistId: 9253,
     title: "Steins;Gate",
     year: 2011,
     episodes: 24,
@@ -519,11 +551,12 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Sci-fi", "Twisty", "Psychological", "Romance"],
     warnings: ["Violence"],
     blurb: "Rintaro and his friends build a microwave that sends texts to the past. They change small things for fun. Then someone he loves starts dying, and no text fixes it.",
-    staffLine: "It spends its first half setting traps that all go off in the second.",
+    staffLine: "It plants details in the first half that all matter in the second.",
     whereToStart: "Give it until about episode 12, when the pace changes.",
   },
   {
     id: "psycho-pass",
+    anilistId: 13601,
     title: "Psycho-Pass",
     year: 2012,
     episodes: 22,
@@ -541,6 +574,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "odd-taxi",
+    anilistId: 128547,
     title: "Odd Taxi",
     year: 2021,
     episodes: 13,
@@ -557,6 +591,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "monster",
+    anilistId: 19,
     title: "Monster",
     year: 2004,
     episodes: 74,
@@ -573,6 +608,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "vinland-saga",
+    anilistId: 101348,
     title: "Vinland Saga",
     year: 2019,
     episodes: 48,
@@ -585,10 +621,11 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["War", "Epic", "Action", "Revenge", "Coming of age"],
     warnings: ["Gore", "Violence toward children"],
     blurb: "Thorfinn joins the Viking crew that killed his father, so he can kill their leader in a duel. The war drags on and changes him. Season two asks what he is without revenge.",
-    staffLine: "It starts as a revenge story and then seriously asks what comes after revenge.",
+    staffLine: "It starts as a revenge story, then asks what comes after revenge.",
   },
   {
     id: "mob-psycho-100",
+    anilistId: 21507,
     title: "Mob Psycho 100",
     year: 2016,
     episodes: 37,
@@ -600,11 +637,12 @@ export const TITLES: readonly AnimeTitle[] = [
     art: "bolt",
     themes: ["Funny", "Action", "Supernatural", "Feel-good", "Coming of age"],
     warnings: [],
-    blurb: "Mob is a hugely powerful psychic who would rather be liked. He works for a fake exorcist who gives surprisingly good advice. When his feelings hit 100 percent, things explode.",
+    blurb: "Mob is a powerful psychic who would rather be liked. He works for a fake exorcist who gives good advice. When his feelings hit 100 percent, things explode.",
     staffLine: "The strongest kid in the world thinks being kind matters more, and the show agrees.",
   },
   {
     id: "fullmetal-alchemist-brotherhood",
+    anilistId: 5114,
     title: "Fullmetal Alchemist: Brotherhood",
     year: 2009,
     episodes: 64,
@@ -617,11 +655,12 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Fantasy", "Action", "Epic", "Found family", "War"],
     warnings: ["Gore", "Violence toward children"],
     blurb: "Two brothers break the biggest rule of alchemy and lose their bodies for it. They join the military to look for a way back. What they find goes all the way to the top.",
-    staffLine: "Every thread it opens gets tied off, and two brothers hold it all together.",
+    staffLine: "It answers the questions it raises, and the two brothers stay at the center of it.",
     whereToStart: "You can start here. The 2003 series is a separate version.",
   },
   {
     id: "attack-on-titan",
+    anilistId: 16498,
     title: "Attack on Titan",
     year: 2013,
     episodes: 94,
@@ -639,6 +678,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "hunter-x-hunter",
+    anilistId: 11061,
     title: "Hunter x Hunter",
     year: 2011,
     episodes: 148,
@@ -651,11 +691,12 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Fantasy", "Action", "Coming of age", "Found family", "Twisty"],
     warnings: ["Gore"],
     blurb: "Gon sets out to become a Hunter and find the father who left him. The exam alone could kill him. He makes real friends, and the world gets much darker than he expected.",
-    staffLine: "It keeps swapping genres, and the cheerful start is a trap.",
+    staffLine: "It keeps changing genres, and it gets much darker than its cheerful start.",
     whereToStart: "Start with the 2011 version. The anime stops before the full story ends.",
   },
   {
     id: "one-piece",
+    anilistId: 21,
     title: "One Piece",
     year: 1999,
     episodes: 1100,
@@ -669,11 +710,12 @@ export const TITLES: readonly AnimeTitle[] = [
     themes: ["Found family", "Funny", "Action", "Epic", "Fantasy"],
     warnings: ["Violence"],
     blurb: "Luffy is made of rubber and wants to be king of the pirates. He gathers a crew of people nobody else wanted. They sail toward a treasure the world government doesn't want found.",
-    staffLine: "It's the longest found-family story on the shelf, one lost cause at a time.",
+    staffLine: "It's the longest found-family story on the shelf.",
     whereToStart: "Start at episode 1.",
   },
   {
     id: "frieren-beyond-journey-s-end",
+    anilistId: 154587,
     title: "Frieren: Beyond Journey's End",
     year: 2023,
     episodes: 38,
@@ -690,6 +732,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "spy-x-family",
+    anilistId: 140960,
     title: "Spy x Family",
     year: 2022,
     episodes: 50,
@@ -706,6 +749,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "violet-evergarden",
+    anilistId: 21827,
     title: "Violet Evergarden",
     year: 2018,
     episodes: 13,
@@ -723,6 +767,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "your-lie-in-april",
+    anilistId: 20665,
     title: "Your Lie in April",
     year: 2014,
     episodes: 22,
@@ -739,6 +784,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "haikyu",
+    anilistId: 20464,
     title: "Haikyu!!",
     year: 2014,
     episodes: 85,
@@ -756,6 +802,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "jujutsu-kaisen",
+    anilistId: 113415,
     title: "Jujutsu Kaisen",
     year: 2020,
     episodes: 59,
@@ -767,12 +814,13 @@ export const TITLES: readonly AnimeTitle[] = [
     art: "flame",
     themes: ["Action", "Dark", "Supernatural", "Horror"],
     warnings: ["Gore"],
-    blurb: "Yuji swallows a cursed finger to save his friends and ends up sharing his body with a demon. Sorcerers give him a deal: find the rest of the fingers, then die. He'd like his death to mean something.",
+    blurb: "Yuji swallows a cursed finger to save his friends and ends up sharing his body with a demon. Sorcerers give him a deal. He finds the rest of the fingers, then he dies. He'd like his death to mean something.",
     staffLine: "It lets its heroes lose, and the losses stay lost.",
     whereToStart: "The film Jujutsu Kaisen 0 works best after season 1.",
   },
   {
     id: "demon-slayer",
+    anilistId: 101922,
     title: "Demon Slayer",
     year: 2019,
     episodes: 63,
@@ -790,6 +838,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "made-in-abyss",
+    anilistId: 97986,
     title: "Made in Abyss",
     year: 2017,
     episodes: 25,
@@ -807,6 +856,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "dorohedoro",
+    anilistId: 105228,
     title: "Dorohedoro",
     year: 2020,
     episodes: 23,
@@ -823,6 +873,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "parasyte-the-maxim",
+    anilistId: 20623,
     title: "Parasyte: The Maxim",
     year: 2014,
     episodes: 24,
@@ -839,6 +890,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "baccano",
+    anilistId: 2251,
     title: "Baccano!",
     year: 2007,
     episodes: 16,
@@ -855,6 +907,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "mushishi",
+    anilistId: 457,
     title: "Mushishi",
     year: 2005,
     episodes: 26,
@@ -871,6 +924,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "natsume-s-book-of-friends",
+    anilistId: 4081,
     title: "Natsume's Book of Friends",
     year: 2008,
     episodes: 86,
@@ -887,6 +941,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "great-teacher-onizuka",
+    anilistId: 245,
     title: "Great Teacher Onizuka",
     year: 1999,
     episodes: 43,
@@ -903,6 +958,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "nichijou",
+    anilistId: 10165,
     title: "Nichijou",
     year: 2011,
     episodes: 26,
@@ -919,6 +975,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "legend-of-the-galactic-heroes",
+    anilistId: 820,
     title: "Legend of the Galactic Heroes",
     year: 1988,
     episodes: 110,
@@ -935,6 +992,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "planetes",
+    anilistId: 329,
     title: "Planetes",
     year: 2003,
     episodes: 26,
@@ -951,6 +1009,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "shirobako",
+    anilistId: 20812,
     title: "Shirobako",
     year: 2014,
     episodes: 24,
@@ -967,6 +1026,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "gurren-lagann",
+    anilistId: 2001,
     title: "Gurren Lagann",
     year: 2007,
     episodes: 27,
@@ -983,6 +1043,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "the-apothecary-diaries",
+    anilistId: 161645,
     title: "The Apothecary Diaries",
     year: 2023,
     episodes: 48,
@@ -999,6 +1060,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "fruits-basket",
+    anilistId: 105334,
     title: "Fruits Basket",
     year: 2019,
     episodes: 63,
@@ -1016,6 +1078,7 @@ export const TITLES: readonly AnimeTitle[] = [
   },
   {
     id: "neon-genesis-evangelion",
+    anilistId: 30,
     title: "Neon Genesis Evangelion",
     year: 1995,
     episodes: 26,

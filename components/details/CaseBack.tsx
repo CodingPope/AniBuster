@@ -1,12 +1,15 @@
 import { useState, type CSSProperties, type RefObject } from "react";
 import { CoverArt } from "@/components/covers/CoverArt";
+import { CoverImage } from "@/components/covers/CoverImage";
 import { prefersReducedMotion } from "@/hooks/media";
 import type { AnimeTitle, Theme } from "@/lib/catalog";
-import { demoServices, formatEpisodes, formatHours, STORY_STATUS, whereToStart } from "@/lib/catalog/describe";
+import { formatAudio, formatEpisodes, formatHours, STORY_STATUS, whereToStart } from "@/lib/catalog/describe";
 import { classNames } from "@/lib/classNames";
 import { paletteFor } from "@/lib/design/palette";
 import type { StaffNote } from "@/lib/matching/matching";
+import type { StreamingLookup } from "@/lib/streaming/availability";
 import { Barcode } from "./Barcode";
+import { WhereToWatch } from "./WhereToWatch";
 import styles from "./CaseBack.module.css";
 
 export const DETAILS_TITLE_ID = "details-title";
@@ -23,6 +26,7 @@ interface CaseBackProps extends CaseBackRefs {
   role: string;
   note: StaffNote;
   moods: readonly Theme[];
+  streaming: StreamingLookup;
 }
 
 function needsSmallerType(title: string): boolean {
@@ -44,9 +48,9 @@ function Themes({ themes, moods }: { themes: readonly Theme[]; moods: readonly T
   );
 }
 
-function MainInfo({ title, role, note, moods }: Pick<CaseBackProps, "title" | "role" | "note" | "moods">) {
+function MainInfo({ title, role, note, moods, streaming }: Omit<CaseBackProps, keyof CaseBackRefs>) {
   const { background, secondary, text } = paletteFor(title.id);
-  const artColors = { "--art-background": background, "--art-shade": secondary } as CSSProperties;
+  const artColors: CSSProperties & Record<`--${string}`, string> = { "--art-background": background, "--art-shade": secondary };
   return (
     <>
       <div className={styles.band} style={{ background, color: text }}>
@@ -58,6 +62,7 @@ function MainInfo({ title, role, note, moods }: Pick<CaseBackProps, "title" | "r
         </div>
         <div className={styles.bandArt} style={artColors}>
           <CoverArt title={title} crop="square" />
+          <CoverImage title={title} />
         </div>
       </div>
       <div className={styles.copy}>
@@ -77,10 +82,7 @@ function MainInfo({ title, role, note, moods }: Pick<CaseBackProps, "title" | "r
             <dd>{STORY_STATUS[title.status].label}</dd>
           </div>
           <div className={styles.watch}>
-            <div>
-              <dt>Where to watch (made up)</dt>
-              <dd>{demoServices(title).join(", ")}</dd>
-            </div>
+            <WhereToWatch title={title} lookup={streaming} />
             <Barcode titleId={title.id} className={styles.barcode} />
           </div>
         </dl>
@@ -105,7 +107,7 @@ function ExtraDetails({ title }: { title: AnimeTitle }) {
         </div>
         <div>
           <dt>Audio</dt>
-          <dd>{title.dubbed ? "Sub and dub" : "Sub only"}</dd>
+          <dd>{formatAudio(title)}</dd>
         </div>
         <div>
           <dt>Released</dt>
@@ -121,7 +123,7 @@ function ExtraDetails({ title }: { title: AnimeTitle }) {
 }
 
 /** The printed back of the case. The case stays put and only the print scrolls. */
-export function CaseBack({ title, role, note, moods, sleeveRef, printRef, mainRef }: CaseBackProps) {
+export function CaseBack({ title, role, note, moods, streaming, sleeveRef, printRef, mainRef }: CaseBackProps) {
   const [isAtEnd, setIsAtEnd] = useState(false);
   return (
     <div ref={sleeveRef} className={styles.sleeve}>
@@ -136,7 +138,7 @@ export function CaseBack({ title, role, note, moods, sleeveRef, printRef, mainRe
         }
       >
         <div ref={mainRef} className={styles.main}>
-          <MainInfo title={title} role={role} note={note} moods={moods} />
+          <MainInfo title={title} role={role} note={note} moods={moods} streaming={streaming} />
         </div>
         <ExtraDetails title={title} />
       </div>

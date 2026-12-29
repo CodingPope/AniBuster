@@ -8,13 +8,20 @@ export interface Flight {
   target: DOMRect;
 }
 
+interface FlightPlan {
+  titleId: string;
+  from: DOMRect | undefined;
+  to: DOMRect | undefined;
+  durationMs: number;
+}
+
 /** Flies a copy of a case between two spots on the page, one at a time. */
 export function useFlight() {
   const [flight, setFlight] = useState<Flight | null>(null);
   const flyerRef = useRef<HTMLDivElement>(null);
 
   const fly = useCallback(
-    async (titleId: string, from: DOMRect | undefined, target: DOMRect | undefined, duration: number) => {
+    async ({ titleId, from, to: target, durationMs }: FlightPlan) => {
       if (prefersReducedMotion() || !from?.width || !target?.width) return;
 
       flushSync(() => setFlight({ titleId, target }));
@@ -33,7 +40,7 @@ export function useFlight() {
               },
               { transform: "none" },
             ],
-            { duration, easing: "cubic-bezier(.3,.1,.2,1)" },
+            { duration: durationMs, easing: "cubic-bezier(.3,.1,.2,1)" },
           ),
         );
       }

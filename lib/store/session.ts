@@ -1,5 +1,5 @@
 import type { MembershipCard } from "@/lib/card/card";
-import { buildPool, PICK_ROLES, type PickRole } from "@/lib/matching/matching";
+import { buildPool, PICK_ROLES, type PickRole, type StaffNote } from "@/lib/matching/matching";
 
 /** Everything on the wall and the picks shelf. All functions here are pure. */
 
@@ -20,8 +20,10 @@ export interface Pick {
 }
 
 export type PickSlots = readonly [Pick | null, Pick | null, Pick | null];
-export type SlotIndex = 0 | 1 | 2;
-export const SLOTS: readonly SlotIndex[] = [0, 1, 2];
+export const SLOTS = [0, 1, 2] as const;
+export type SlotIndex = (typeof SLOTS)[number];
+/** One or more places on the shelf. */
+export type SlotSelection = readonly [SlotIndex, ...SlotIndex[]];
 
 export interface StoreSession {
   phase: "stocking" | "ready" | "empty";
@@ -32,6 +34,9 @@ export interface StoreSession {
   stocked: readonly string[];
   picks: PickSlots;
   lockedId: string | null;
+  pickedBy: "ai" | "matching";
+  /** The AI's reasons, by title id. Other titles get a note from theme matching. */
+  notes: Readonly<Partial<Record<string, StaffNote>>>;
 }
 
 export const MIN_TITLES = PICK_ROLES.length;
@@ -49,14 +54,20 @@ function emptyWall(isWide: boolean): WallCell[] {
   });
 }
 
-export function createSession(card: MembershipCard, isWide: boolean): StoreSession {
+export function createSession(
+  card: MembershipCard,
+  isWide: boolean,
+  pool: readonly string[] = buildPool(card),
+): StoreSession {
   return {
     phase: "stocking",
     cells: emptyWall(isWide),
-    pool: buildPool(card),
+    pool,
     stocked: [],
     picks: [null, null, null],
     lockedId: null,
+    pickedBy: "matching",
+    notes: {},
   };
 }
 

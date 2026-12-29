@@ -16,6 +16,10 @@
   margin-top: 10px;
   font-size: 18px;
 }
+.return {
+  margin-top: 14px;
+  color: var(--ink);
+}
 .counter {
   position: absolute;
   left: 0;

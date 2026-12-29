@@ -1,8 +1,11 @@
+import { z } from "zod";
 import { THEMES, type ContentWarning, type Theme } from "@/lib/catalog/types";
-import type { Commitment } from "@/lib/catalog/describe";
+import { COMMITMENTS, type Commitment } from "@/lib/catalog/describe";
 
-export type Experience = "never" | "few" | "loads";
-export type AudioPreference = "any" | "dub";
+export const EXPERIENCES = ["never", "few", "loads"] as const;
+export type Experience = (typeof EXPERIENCES)[number];
+export const AUDIO_PREFERENCES = ["any", "dub"] as const;
+export type AudioPreference = (typeof AUDIO_PREFERENCES)[number];
 
 export interface MembershipCard {
   favorites: readonly string[];
@@ -13,15 +16,13 @@ export interface MembershipCard {
   audio: AudioPreference;
   completeOnly: boolean;
   avoid: readonly ContentWarning[];
-  /** Saved for later. It does not affect matching in the demo. */
-  country: string;
 }
 
 export const MIN_FAVORITES = 3;
 export const MAX_FAVORITES = 5;
 export const MAX_MOODS = 2;
 export const MAX_SEEN = 60;
-const MAX_ENTRY_LENGTH = 80;
+export const MAX_ENTRY_LENGTH = 80;
 
 export const MOODS = [
   "Dark", "Psychological", "Crime", "Mystery", "Funny",
@@ -32,10 +33,6 @@ export const AVOIDABLE_WARNINGS = [
   "Gore", "Sexual content", "Self-harm or suicide", "Violence toward children",
 ] as const satisfies readonly ContentWarning[];
 
-export const COUNTRIES = [
-  "United States", "Canada", "United Kingdom", "Australia", "Somewhere else",
-] as const;
-
 export const EMPTY_CARD: MembershipCard = {
   favorites: [],
   experience: "never",
@@ -45,7 +42,6 @@ export const EMPTY_CARD: MembershipCard = {
   audio: "any",
   completeOnly: false,
   avoid: [],
-  country: COUNTRIES[0],
 };
 
 /** Adds a typed or chosen entry. Returns the same list if it is blank, a repeat or full. */
@@ -59,42 +55,36 @@ export function addEntry(
   return !entry || isRepeat || list.length >= max ? list : [...list, entry];
 }
 
-function oneOf<T>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return allowed.includes(value as T) ? (value as T) : fallback;
+/** Drops anything that isn't valid, instead of rejecting the whole list. */
+function listOf<Item>(item: z.ZodType<Item>, max: number) {
+  return z.array(z.unknown()).catch([]).transform((values) =>
+    values.flatMap((value) => {
+      const parsed = item.safeParse(value);
+      return parsed.success ? [parsed.data] : [];
+    }).slice(0, max));
 }
 
-function onlyAllowed<T>(value: unknown, allowed: readonly T[], max: number): T[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is T => allowed.includes(item)).slice(0, max);
+function entriesOf(max: number) {
+  return listOf(z.string(), Infinity).transform((names) =>
+    names.reduce<readonly string[]>((list, name) => addEntry(list, name, max), []));
 }
 
-function entries(value: unknown, max: number): readonly string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item): item is string => typeof item === "string")
-    .reduce<readonly string[]>((list, item) => addEntry(list, item, max), []);
-}
+const SavedCardSchema: z.ZodType<MembershipCard> = z.object({
+  favorites: entriesOf(MAX_FAVORITES),
+  experience: z.enum(EXPERIENCES).catch(EMPTY_CARD.experience),
+  time: z.enum(COMMITMENTS).catch(EMPTY_CARD.time),
+  moods: listOf(z.enum(THEMES), MAX_MOODS),
+  seen: entriesOf(MAX_SEEN),
+  audio: z.enum(AUDIO_PREFERENCES).catch(EMPTY_CARD.audio),
+  completeOnly: z.boolean().catch(EMPTY_CARD.completeOnly),
+  avoid: listOf(z.enum(AVOIDABLE_WARNINGS), AVOIDABLE_WARNINGS.length),
+});
 
 /** Reads a saved card. Anything missing or malformed falls back to the default. */
 export function parseCard(json: string | null): MembershipCard {
-  let saved: unknown;
   try {
-    saved = JSON.parse(json ?? "null");
+    return SavedCardSchema.parse(JSON.parse(json ?? "null"));
   } catch {
     return EMPTY_CARD;
   }
-  if (typeof saved !== "object" || saved === null) return EMPTY_CARD;
-
-  const card = saved as Record<keyof MembershipCard, unknown>;
-  return {
-    favorites: entries(card.favorites, MAX_FAVORITES),
-    experience: oneOf(card.experience, ["never", "few", "loads"], EMPTY_CARD.experience),
-    time: oneOf(card.time, ["night", "weeks", "haul"], EMPTY_CARD.time),
-    moods: onlyAllowed(card.moods, THEMES, MAX_MOODS),
-    seen: entries(card.seen, MAX_SEEN),
-    audio: oneOf(card.audio, ["any", "dub"], EMPTY_CARD.audio),
-    completeOnly: card.completeOnly === true,
-    avoid: onlyAllowed(card.avoid, AVOIDABLE_WARNINGS, AVOIDABLE_WARNINGS.length),
-    country: oneOf(card.country, COUNTRIES, COUNTRIES[0]),
-  };
 }

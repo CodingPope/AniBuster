@@ -29,10 +29,11 @@ function fitSpine(spineTitle: HTMLElement) {
   }
 }
 
-/** Sizes the print to the case, and again when the window changes or the fonts arrive. */
+/** Sizes the print to the case, and again when the window or the content changes, or the fonts arrive. */
 export function useFitPrint(
   { sleeveRef, printRef, mainRef }: CaseBackRefs,
   spineTitleRef: RefObject<HTMLElement | null>,
+  content: unknown,
 ) {
   useLayoutEffect(() => {
     const fit = () => {
@@ -45,5 +46,5 @@ export function useFitPrint(
     document.fonts.ready.then(fit);
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [sleeveRef, printRef, mainRef, spineTitleRef]);
+  }, [sleeveRef, printRef, mainRef, spineTitleRef, content]);
 }

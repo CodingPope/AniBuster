@@ -3,10 +3,11 @@
 import { useRef, useState, type WheelEvent } from "react";
 import { Cover } from "@/components/covers/Cover";
 import { Modal } from "@/components/ui/Modal";
+import { useStreaming } from "@/hooks/useStreaming";
 import type { MembershipCard } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
 import { classNames } from "@/lib/classNames";
-import { staffNote } from "@/lib/matching/matching";
+import { staffNote, type StaffNote } from "@/lib/matching/matching";
 import type { Pick } from "@/lib/store/session";
 import type { SwapReason } from "@/lib/store/swapReasons";
 import { ActionBar } from "./ActionBar";
@@ -18,6 +19,8 @@ import styles from "./CaseDetails.module.css";
 
 interface CaseDetailsProps {
   pick: Pick;
+  /** The AI's reason for this title, if it gave one. */
+  note?: StaffNote;
   card: MembershipCard;
   /** Where the case sat on the shelf, so it can flip up from there. */
   openedFrom?: DOMRect;
@@ -27,7 +30,7 @@ interface CaseDetailsProps {
 }
 
 /** A closed 3D case seen from the back. */
-export function CaseDetails({ pick, card, openedFrom, onSwap, onWatch, onClose }: CaseDetailsProps) {
+export function CaseDetails({ pick, note, card, openedFrom, onSwap, onWatch, onClose }: CaseDetailsProps) {
   const title = getTitle(pick.titleId);
   const [isAskingWhy, setIsAskingWhy] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -37,7 +40,8 @@ export function CaseDetails({ pick, card, openedFrom, onSwap, onWatch, onClose }
   const mainRef = useRef<HTMLDivElement>(null);
   const spineTitleRef = useRef<HTMLDivElement>(null);
   const { sceneRef, boxRef, handlePointerMove } = useCaseMotion(openedFrom);
-  useFitPrint({ sleeveRef, printRef, mainRef }, spineTitleRef);
+  const streaming = useStreaming(title);
+  useFitPrint({ sleeveRef, printRef, mainRef }, spineTitleRef, streaming);
 
   function handleEscape(): boolean {
     if (!isAskingWhy) return false;
@@ -49,7 +53,7 @@ export function CaseDetails({ pick, card, openedFrom, onSwap, onWatch, onClose }
   /** Scrolls the print from anywhere on the screen, not only when the pointer is over it. */
   function handleWheel(event: WheelEvent) {
     const print = printRef.current;
-    if (print && !print.contains(event.target as Node)) print.scrollTop += event.deltaY;
+    if (print && event.target instanceof Node && !print.contains(event.target)) print.scrollTop += event.deltaY;
   }
 
   return (
@@ -83,8 +87,9 @@ export function CaseDetails({ pick, card, openedFrom, onSwap, onWatch, onClose }
               <CaseBack
                 title={title}
                 role={pick.role}
-                note={staffNote(title, card)}
+                note={note ?? staffNote(title, card)}
                 moods={card.moods}
+                streaming={streaming}
                 sleeveRef={sleeveRef}
                 printRef={printRef}
                 mainRef={mainRef}

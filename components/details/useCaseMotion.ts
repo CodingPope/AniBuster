@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, type PointerEvent } from "react";
 import { prefersReducedMotion } from "@/hooks/media";
 
-/** Seen from the back, turned slightly so the spine shows. Matches --ry in the CSS. */
-const REST_ANGLE = 175;
-const TILT = { x: 3, y: 6 };
+/** Flat to the screen, so the print is level and easy to read. Matches --ry in the CSS. */
+const REST_ANGLE = 180;
+/** Kept tiny, because people read while the mouse moves. */
+const TILT = { x: 0.6, y: 1.2 };
 const CENTER_DEPTH = "translateZ(calc(var(--d) / -2))";
 const FLIP: KeyframeAnimationOptions = { duration: 620, easing: "cubic-bezier(.35,.05,.2,1)" };
 

@@ -1,16 +1,12 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent, type RefObject } from "react";
+import { searchTitles, simplify, type TitleOption } from "@/lib/titleSearch";
 import styles from "./Combobox.module.css";
-
-export interface ComboboxOption {
-  title: string;
-  type: string;
-}
 
 interface ComboboxProps {
   id: string;
-  options: readonly ComboboxOption[];
+  options: readonly TitleOption[];
   /** Already added, so not suggested again. */
   exclude: readonly string[];
   /** Accept text that isn't in the list. */
@@ -19,29 +15,22 @@ interface ComboboxProps {
   disabled?: boolean;
   describedBy?: string;
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** For lists that only load once they're needed. */
+  onFocus?: () => void;
   onAdd: (value: string) => void;
 }
 
 const MAX_SUGGESTIONS = 7;
 
-function suggest(options: readonly ComboboxOption[], exclude: readonly string[], text: string): ComboboxOption[] {
-  const query = text.trim().toLowerCase();
-  if (!query) return [];
-  const startsWithQuery = ({ title }: ComboboxOption) => Number(title.toLowerCase().startsWith(query));
-  return options
-    .filter(({ title }) => title.toLowerCase().includes(query) && !exclude.includes(title))
-    .sort((a, b) => startsWithQuery(b) - startsWithQuery(a))
-    .slice(0, MAX_SUGGESTIONS);
-}
-
 export function Combobox({
-  id, options, exclude, allowCustom = false, placeholder, disabled, describedBy, inputRef, onAdd,
+  id, options, exclude, allowCustom = false, placeholder, disabled, describedBy, inputRef, onFocus, onAdd,
 }: ComboboxProps) {
   const listId = useId();
   const [text, setText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const suggestions = isOpen ? suggest(options, exclude, text) : [];
+  const available = isOpen ? options.filter(({ title }) => !exclude.includes(title)) : [];
+  const suggestions = searchTitles(available, text, MAX_SUGGESTIONS);
   const hasSuggestions = suggestions.length > 0;
   const optionId = (index: number) => `${listId}-${index}`;
 
@@ -58,8 +47,8 @@ export function Combobox({
 
   function valueToAdd(): string | undefined {
     if (activeIndex >= 0) return suggestions[activeIndex]?.title;
-    const typed = text.trim().toLowerCase();
-    const exact = options.find(({ title }) => title.toLowerCase() === typed);
+    const typed = simplify(text);
+    const exact = options.find(({ title }) => simplify(title) === typed);
     return exact?.title ?? (allowCustom ? text : suggestions[0]?.title);
   }
 
@@ -99,12 +88,13 @@ export function Combobox({
           setActiveIndex(-1);
         }}
         onKeyDown={handleKeyDown}
+        onFocus={onFocus}
         onBlur={close}
       />
       <ul id={listId} className={styles.options} role="listbox" aria-label="Matches" hidden={!hasSuggestions}>
         {suggestions.map((option, index) => (
           <li
-            key={`${option.type}-${option.title}`}
+            key={`${option.type}-${option.title}-${option.year}`}
             id={optionId(index)}
             role="option"
             aria-selected={index === activeIndex}
@@ -113,8 +103,8 @@ export function Combobox({
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => add(option.title)}
           >
-            {option.title}
-            <small>{option.type}</small>
+            {option.title}{" "}
+            <small>{option.year ? `${option.type}, ${option.year}` : option.type}</small>
           </li>
         ))}
       </ul>

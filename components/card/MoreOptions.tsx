@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { Combobox } from "@/components/ui/Combobox";
 import { CheckboxGroup, RadioGroup, type Choice } from "@/components/ui/ChoiceGroup";
 import {
-  addEntry, AVOIDABLE_WARNINGS, COUNTRIES, MAX_SEEN, type AudioPreference, type MembershipCard,
+  addEntry, AVOIDABLE_WARNINGS, MAX_SEEN, type AudioPreference, type MembershipCard,
 } from "@/lib/card/card";
 import { ANIME_FAVORITES } from "@/lib/catalog";
 import { TokenList } from "./TokenList";
@@ -42,17 +42,6 @@ export function MoreOptions({ card, onChange }: MoreOptionsProps) {
               seenRef.current?.focus();
             }}
           />
-        </div>
-        <div>
-          <label className={styles.label} htmlFor="country">Country</label>
-          <select
-            id="country"
-            className={styles.select}
-            value={card.country}
-            onChange={(event) => onChange({ country: event.target.value })}
-          >
-            {COUNTRIES.map((country) => <option key={country}>{country}</option>)}
-          </select>
         </div>
         <RadioGroup legend="Sub or dub" choices={AUDIO_CHOICES} value={card.audio} onChange={(audio) => onChange({ audio })} />
         <CheckboxGroup

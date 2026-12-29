@@ -1,4 +1,3 @@
-import { hash } from "@/lib/hash";
 import type { AnimeTitle, StoryStatus } from "./types";
 
 export const STORY_STATUS: Record<StoryStatus, { label: string; detail: string }> = {
@@ -8,9 +7,14 @@ export const STORY_STATUS: Record<StoryStatus, { label: string; detail: string }
     label: "Stops without a conclusion",
     detail: "The anime ends before the story does.",
   },
+  unknown: {
+    label: "Finished airing",
+    detail: "We couldn't confirm that it reaches the end of the story.",
+  },
 };
 
-export type Commitment = "night" | "weeks" | "haul";
+export const COMMITMENTS = ["night", "weeks", "haul"] as const;
+export type Commitment = (typeof COMMITMENTS)[number];
 
 const COMMITMENT_LABEL: Record<Commitment, string> = {
   night: "One night",
@@ -44,17 +48,14 @@ export function formatEpisodes(title: AnimeTitle): string {
   return title.episodesLabel ?? `${title.episodes} episodes`;
 }
 
+export function formatAudio({ dubbed }: AnimeTitle): string {
+  if (dubbed === null) return "Sub. No English dub listed.";
+  return dubbed ? "Sub and dub" : "Sub only";
+}
+
 export function whereToStart(title: AnimeTitle): string {
   if (title.whereToStart) return title.whereToStart;
   return title.episodes === 1
     ? "It's a single film. Just press play."
     : "Start at episode 1.";
-}
-
-/** Invented on purpose. The demo has no real streaming data. */
-const DEMO_SERVICES = ["Tanuki+", "Lantern TV", "Corner Stream", "Paper Crane"];
-
-export function demoServices(title: AnimeTitle): string[] {
-  const indexes = new Set([hash(title.id) % 4, hash(title.title) % 3]);
-  return [...indexes].map((index) => DEMO_SERVICES[index]);
 }

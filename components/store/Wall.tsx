@@ -26,9 +26,13 @@ function TitleCell({ cell, onChoose }: { cell: Extract<WallCell, { kind: "title"
           aria-label={`${title.title}. Pull off the wall.`}
           onClick={() => onChoose(cell.titleId)}
         >
-          <Cover title={title} />
+          <Cover title={title} hasLabel />
         </button>
       );
+    }
+    default: {
+      const _exhaustive: never = cell;
+      return _exhaustive;
     }
   }
 }

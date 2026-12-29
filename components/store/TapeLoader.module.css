@@ -1,0 +1,41 @@
+.loader {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  font-weight: 700;
+}
+.loader svg {
+  width: clamp(130px, 40vw, 190px);
+}
+.reel {
+  animation: turn 1.6s linear infinite;
+}
+.track {
+  width: clamp(180px, 56vw, 260px);
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--blue);
+  animation: slide 1.3s ease-in-out infinite alternate;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes slide {
+  to {
+    transform: translateX(186%);
+  }
+}

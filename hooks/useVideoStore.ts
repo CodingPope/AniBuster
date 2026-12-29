@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { addEntry, MAX_SEEN } from "@/lib/card/card";
+import { addEntry, MAX_SEEN, type MembershipCard } from "@/lib/card/card";
 import { cardStorage } from "@/lib/card/cardStorage";
 import { getTitle } from "@/lib/catalog";
-import { chooseForRole, choosePicks, PICK_ROLES } from "@/lib/matching/matching";
+import { buildPool, chooseForRole, choosePicks, PICK_ROLES } from "@/lib/matching/matching";
+import { fetchCandidates, fetchPicks } from "@/lib/recommendations/client";
+import { applyUnderstood } from "@/lib/recommendations/favorites";
 import {
   coversOnWall, createSession, findReturnCell, MIN_TITLES, pullToShelf, relayout, setCell, setPick,
   SLOTS, spineIndexes, stockCell, titleCellIndexes, turnSpineOut,
-  type Pick, type SlotIndex, type StoreSession,
+  type Pick, type SlotIndex, type SlotSelection, type StoreSession,
 } from "@/lib/store/session";
 import { planSwap, type SwapReason } from "@/lib/store/swapReasons";
 import { matchesMedia, pause, prefersReducedMotion, wait, WIDE_SCREEN } from "./media";
 import { useFlight } from "./useFlight";
 import { useFlow, type Step } from "./useFlow";
+import { checkStreaming } from "./useStreaming";
 
 export interface Announcement {
   /** Changes every time, so screen readers repeat a message that hasn't changed. */
@@ -21,12 +24,14 @@ export interface Announcement {
 }
 
 interface StartOptions {
-  /** Skip the stocking animation and go straight to the picks. */
+  /** Skip the AI and the animation, and go straight to picks from the sample titles. */
   quick?: boolean;
+  /** The shortest time to spend on "Narrowing it down". */
   searchMs?: number;
 }
 
-const SEARCH_MS = 2600;
+const SEARCH_MS = 900;
+const READY_MESSAGE = "Tap a case to flip it over.";
 const NUDGE = [
   { transform: "none" },
   { transform: "translateY(-11px) scale(1.07) rotate(-2deg)", offset: 0.4 },
@@ -55,7 +60,8 @@ export function useVideoStore() {
   const [session, setSession] = useState<StoreSession | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement>({ id: 0, text: "" });
   const sessionRef = useRef<StoreSession | null>(null);
-  const { run, cancel, isBusy } = useFlow();
+  const { run: runFlow, cancel, isBusy } = useFlow();
+  const beforeFlow = useRef<StoreSession | null>(null);
   const { flight, flyerRef, fly } = useFlight();
 
   const storeRef = useRef<HTMLElement>(null);
@@ -82,6 +88,20 @@ export function useVideoStore() {
     setAnnouncement(({ id }) => ({ id: id + 1, text }));
   }, []);
 
+  /** Remembers the store as it was, so leaving halfway through doesn't lose any picks. */
+  function run(flow: (step: Step) => Promise<void>) {
+    if (!isBusy()) beforeFlow.current = sessionRef.current;
+    return runFlow(flow);
+  }
+
+  function close() {
+    if (isBusy()) {
+      sessionRef.current = beforeFlow.current;
+      setSession(beforeFlow.current);
+    }
+    cancel();
+  }
+
   const isReady = () => sessionRef.current?.phase === "ready" && !isBusy();
 
   // ----- Moves -----
@@ -93,7 +113,7 @@ export function useVideoStore() {
     const source = coversOnWall(current()).find((cover) => cover.titleId === titleId);
     const from = source && cellRect(source.index);
     commit(pullToShelf(current(), slot, { titleId, role, inFlight: true }));
-    await step(fly(titleId, from, pickRect(slot), 640));
+    await step(fly({ titleId, from, to: pickRect(slot), durationMs: 640 }));
     commit(setPick(current(), slot, { titleId, role, inFlight: false }));
   }
 
@@ -105,7 +125,7 @@ export function useVideoStore() {
 
     const index = findReturnCell(current(), pick.titleId);
     if (index === undefined) return;
-    await step(fly(pick.titleId, from, cellRect(index), 520));
+    await step(fly({ titleId: pick.titleId, from, to: cellRect(index), durationMs: 520 }));
     commit(setCell(current(), index, { kind: "title", face, titleId: pick.titleId, flip: true }));
   }
 
@@ -117,6 +137,11 @@ export function useVideoStore() {
     }
   }
 
+  /** Looks up where the picks stream before anyone opens them. */
+  function checkPicks() {
+    for (const pick of current().picks) if (pick) void checkStreaming(pick.titleId);
+  }
+
   function settle(message: string) {
     commit({ ...current(), phase: "ready" });
     announce(message);
@@ -124,82 +149,118 @@ export function useVideoStore() {
 
   // ----- Opening -----
 
-  async function stockWithAnimation(step: Step, searchMs: number) {
-    announce("Stocking the wall with titles that fit your card.");
-    await step(wait(500));
+  /** Nudges cases on the wall until the work is done. */
+  async function searchWall<T>(step: Step, work: Promise<T>, minimumMs = 0): Promise<T> {
+    let isDone = false;
+    const result = Promise.all([work, wait(minimumMs)]).then(([value]) => value).finally(() => {
+      isDone = true;
+    });
+    while (!isDone) {
+      const covers = coversOnWall(current()).map(({ index }) => index);
+      const indexes = covers.length ? covers : titleCellIndexes(current());
+      const index = indexes[Math.floor(Math.random() * indexes.length)];
+      if (!prefersReducedMotion()) {
+        cellRefs.current[index]?.animate(NUDGE, { duration: 800, easing: "ease-in-out" });
+      }
+      await step(Promise.race([result, wait(260)]));
+    }
+    return step(result);
+  }
+
+  async function stockWall(step: Step) {
     for (const index of titleCellIndexes(current())) {
       const hasMore = current().pool.length > 0;
       commit(stockCell(current(), index, true));
       if (hasMore) await step(wait(prefersReducedMotion() ? 30 : 110));
     }
+  }
 
-    announce("Narrowing it down to three.");
-    const end = Date.now() + searchMs;
-    while (Date.now() < end) {
-      const covers = coversOnWall(current());
-      const cover = covers[Math.floor(Math.random() * covers.length)];
-      if (cover && !prefersReducedMotion()) {
-        cellRefs.current[cover.index]?.animate(NUDGE, { duration: 800, easing: "ease-in-out" });
-      }
-      await step(wait(260));
+  /** Opens with sample titles and theme matching only. */
+  function openQuickly(card: MembershipCard) {
+    const opening = createSession(card, matchesMedia(WIDE_SCREEN));
+    if (opening.pool.length < MIN_TITLES) return commit({ ...opening, phase: "empty" });
+    commit(titleCellIndexes(opening).reduce((next, index) => stockCell(next, index, false), opening));
+    const picks = choosePicks(coversOnWall(current()).map(({ titleId }) => titleId), card);
+    for (const slot of SLOTS) {
+      const titleId = picks[slot];
+      if (titleId) commit(pullToShelf(current(), slot, { titleId, role: PICK_ROLES[slot], inFlight: false }));
     }
+    settle(READY_MESSAGE);
   }
 
   function start({ quick = false, searchMs = SEARCH_MS }: StartOptions = {}): Promise<boolean> {
     return run(async (step) => {
-      const card = cardStorage.get();
-      const opening = createSession(card, matchesMedia(WIDE_SCREEN));
-      if (opening.pool.length < MIN_TITLES) return commit({ ...opening, phase: "empty" });
-
-      commit(opening);
+      const typedCard = cardStorage.get();
       window.scrollTo(0, 0);
-      if (quick) {
-        commit(titleCellIndexes(opening).reduce((next, index) => stockCell(next, index, false), opening));
-      } else {
-        await stockWithAnimation(step, searchMs);
-      }
+      if (quick) return openQuickly(typedCard);
+
+      commit(createSession(typedCard, matchesMedia(WIDE_SCREEN), []));
+      announce("Checking the back room for titles that fit your card.");
+      const suggested = await searchWall(step, fetchCandidates(typedCard));
+      const { card, unrecognized } = applyUnderstood(typedCard, suggested?.understood ?? []);
+      cardStorage.set(card);
+
+      // Sample titles that fit the card top up the wall and keep swaps going.
+      const pool = [...new Set([...(suggested?.ids ?? []), ...buildPool(card)])];
+      if (pool.length < MIN_TITLES) return commit({ ...current(), phase: "empty" });
+      commit({ ...current(), pool });
 
       // Picks can only come from the wall. The receipt depends on that being true.
-      const picks = choosePicks(coversOnWall(current()).map(({ titleId }) => titleId), card);
+      const wallIds = pool.slice(0, titleCellIndexes(current()).length);
+      const choosing = suggested ? fetchPicks({ card, unrecognized, wallIds }) : Promise.resolve(undefined);
+      announce("Stocking the wall.");
+      await stockWall(step);
+      announce("Narrowing it down to three.");
+      const chosen = await searchWall(step, choosing, searchMs);
+
+      if (chosen) {
+        const picks = Object.values(chosen);
+        const notes = Object.fromEntries(picks.map(({ candidateId, favorite, reason }) =>
+          [candidateId, { heading: `Because you liked ${favorite}`, body: reason }]));
+        commit({ ...current(), pickedBy: "ai", notes });
+      }
+      const picks = chosen
+        ? [chosen.safeBet, chosen.wildCard, chosen.hiddenGem].map(({ candidateId }) => candidateId)
+        : choosePicks(wallIds, card);
       for (const slot of SLOTS) {
         const titleId = picks[slot];
-        if (!titleId) continue;
-        if (quick) commit(pullToShelf(current(), slot, { titleId, role: PICK_ROLES[slot], inFlight: false }));
-        else await flyToShelf(step, slot, titleId);
+        if (titleId) await flyToShelf(step, slot, titleId);
       }
 
-      settle("Tap a case to flip it over.");
-      if (!quick) headingRef.current?.focus({ preventScroll: true });
+      const skipped = unrecognized.length ? `We didn't recognize ${unrecognized.join(" or ")}. ` : "";
+      const fallback = chosen ? "" : "We couldn't reach the AI, so we matched these by theme. ";
+      settle(skipped + fallback + READY_MESSAGE);
+      checkPicks();
+      headingRef.current?.focus({ preventScroll: true });
     });
   }
 
   // ----- Swapping -----
 
-  async function swap(slots: readonly SlotIndex[], reason?: SwapReason) {
+  async function swap(slots: SlotSelection, reason?: SwapReason) {
     if (!isReady()) return;
     await run(async (step) => {
       const firstPick = current().picks[slots[0]];
       const rejected = firstPick ? getTitle(firstPick.titleId) : undefined;
-      const plan = planSwap(rejected, reason);
+      const { message, clearing } = planSwap(rejected, reason);
       if (rejected && reason === "seen") {
         const card = cardStorage.get();
         cardStorage.set({ ...card, seen: addEntry(card.seen, rejected.title, MAX_SEEN) });
       }
 
-      const isClearing = Boolean(plan.alsoClear);
       const available = [...coversOnWall(current()).map(({ titleId }) => titleId), ...current().pool];
-      const leavesSomething = available.some((id) => !plan.alsoClear?.(getTitle(id)));
-      const shouldClear = (id: string) => leavesSomething && Boolean(plan.alsoClear?.(getTitle(id)));
+      const leavesSomething = available.some((id) => !clearing?.matches(getTitle(id)));
+      const shouldClear = (id: string) => leavesSomething && Boolean(clearing?.matches(getTitle(id)));
 
       announce("Putting it back on the shelf.");
-      if (isClearing) {
+      if (clearing) {
         await clearSimilar(step, slots[0], shouldClear);
       } else {
         for (const slot of slots) await returnToWall(step, slot, "spine");
       }
 
       await restock(step, spineIndexes(current()));
-      if (isClearing) {
+      if (clearing) {
         await step(pause(350));
         await step(bringIntoView(storeRef.current));
       }
@@ -213,7 +274,8 @@ export function useVideoStore() {
       }
 
       if (ranOut) settle("That's every title that fits your card. Change your card for more.");
-      else settle(leavesSomething ? plan.message : (plan.fallbackMessage ?? plan.message));
+      else settle(clearing && !leavesSomething ? clearing.fallbackMessage : message);
+      checkPicks();
       pickRefs.current[slots[0]]?.focus({ preventScroll: true });
     });
   }
@@ -229,7 +291,7 @@ export function useVideoStore() {
     if (pick && from && index !== undefined) {
       // The page just scrolled, so start from above the wall instead of the old spot.
       const start = new DOMRect(from.left, Math.min(from.top, 0) - 60, from.width, from.height);
-      await step(fly(pick.titleId, start, cellRect(index), 520));
+      await step(fly({ titleId: pick.titleId, from: start, to: cellRect(index), durationMs: 520 }));
       commit(turnSpineOut(current(), index, pick.titleId));
     }
 
@@ -244,7 +306,7 @@ export function useVideoStore() {
   async function freshPull() {
     if (!isReady()) return;
     if (!current().pool.length) {
-      announce("That's every sample title that fits your card. Change your card for more.");
+      announce("That's every title that fits your card. Change your card for more.");
       await bringIntoView(storeRef.current);
       return;
     }
@@ -269,6 +331,7 @@ export function useVideoStore() {
       await returnToWall(step, slot, "cover");
       await flyToShelf(step, slot, titleId, "Your pull");
       settle(`${getTitle(titleId).title} is on your shelf.`);
+      checkPicks();
       pickRefs.current[slot]?.focus({ preventScroll: true });
     });
   }
@@ -298,7 +361,7 @@ export function useVideoStore() {
     refs: { storeRef, wallRef, headingRef, freshPullRef, cellRefs, pickRefs, flyerRef },
     isReady,
     pickRect,
-    close: cancel,
+    close,
     start,
     swap,
     freshPull,

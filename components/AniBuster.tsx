@@ -15,16 +15,16 @@ import { PullDialog } from "@/components/store/PullDialog";
 import { Wall } from "@/components/store/Wall";
 import { useMembershipCard } from "@/hooks/useMembershipCard";
 import { useVideoStore } from "@/hooks/useVideoStore";
-import type { SlotIndex } from "@/lib/store/session";
+import type { SlotIndex, SlotSelection } from "@/lib/store/session";
 import type { SwapReason } from "@/lib/store/swapReasons";
 
 type Dialog =
-  | { name: "details"; slot: SlotIndex; openedFrom?: DOMRect }
-  | { name: "pull"; titleId: string }
-  | { name: "lockIn"; titleId: string }
-  | { name: "receipt" };
+  | { kind: "details"; slot: SlotIndex; openedFrom?: DOMRect }
+  | { kind: "pull"; titleId: string }
+  | { kind: "lockIn"; titleId: string }
+  | { kind: "receipt" };
 
-/** Decides which screen and dialog are open. Each screen looks after itself. */
+/** Decides which screen and dialog are open. Each screen manages its own state. */
 export function AniBuster() {
   const { card, updateCard } = useMembershipCard();
   const store = useVideoStore();
@@ -54,32 +54,39 @@ export function AniBuster() {
     return store.start(options);
   }
 
+  function returnToPicks() {
+    flushSync(() => setScreen("store"));
+    window.scrollTo(0, 0);
+    refs.headingRef.current?.focus({ preventScroll: true });
+  }
+
   function openDetails(slot: SlotIndex) {
-    if (store.isReady()) setDialog({ name: "details", slot, openedFrom: store.pickRect(slot) });
+    if (store.isReady()) setDialog({ kind: "details", slot, openedFrom: store.pickRect(slot) });
   }
 
   function choosePullTarget(titleId: string) {
-    if (store.isReady()) setDialog({ name: "pull", titleId });
+    if (store.isReady()) setDialog({ kind: "pull", titleId });
   }
 
-  function swap(slots: readonly SlotIndex[], reason?: SwapReason) {
+  function swap(slots: SlotSelection, reason?: SwapReason) {
     flushSync(closeDialog);
     void store.swap(slots, reason);
   }
 
   function lockIn(slot: SlotIndex) {
     const titleId = store.lockIn(slot);
-    if (titleId) setDialog({ name: "lockIn", titleId });
+    if (titleId) setDialog({ kind: "lockIn", titleId });
   }
 
   function renderDialog() {
     if (!dialog || !session) return null;
-    switch (dialog.name) {
+    switch (dialog.kind) {
       case "details": {
         const pick = session.picks[dialog.slot];
         return pick && (
           <CaseDetails
             pick={pick}
+            note={session.notes[pick.titleId]}
             card={card}
             openedFrom={dialog.openedFrom}
             onSwap={(reason) => swap([dialog.slot], reason)}
@@ -104,12 +111,16 @@ export function AniBuster() {
         return (
           <LockIn
             titleId={dialog.titleId}
-            onPrintReceipt={() => setDialog({ name: "receipt" })}
+            onPrintReceipt={() => setDialog({ kind: "receipt" })}
             onClose={closeDialog}
           />
         );
       case "receipt":
         return <Receipt session={session} onNewCard={openCard} onClose={closeDialog} />;
+      default: {
+        const _exhaustive: never = dialog;
+        return _exhaustive;
+      }
     }
   }
 
@@ -127,6 +138,7 @@ export function AniBuster() {
             shrinkTargetRef={cardButtonRef}
             onShrink={() => setIsEnrolling(true)}
             onSubmit={() => void openStore()}
+            onReturn={session?.phase === "ready" ? returnToPicks : undefined}
           />
         )}
         {screen === "store" && session && (
@@ -165,7 +177,7 @@ export function AniBuster() {
           openStore={openStore}
           openDetails={openDetails}
           lockIn={lockIn}
-          openReceipt={() => setDialog({ name: "receipt" })}
+          openReceipt={() => setDialog({ kind: "receipt" })}
         />
       )}
     </>

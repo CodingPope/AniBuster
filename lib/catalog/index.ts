@@ -5,7 +5,12 @@ import type { AnimeTitle, Favorite } from "./types";
 export * from "./types";
 export { TITLES };
 
-const titlesById = new Map(TITLES.map((title) => [title.id, title]));
+const titlesById = new Map<string, AnimeTitle>(TITLES.map((title) => [title.id, title]));
+
+/** Adds titles found on AniList, so screens can look them up like any other. */
+export function registerTitles(titles: readonly AnimeTitle[]): void {
+  for (const title of titles) titlesById.set(title.id, title);
+}
 
 export function getTitle(id: string): AnimeTitle {
   const title = titlesById.get(id);
@@ -22,13 +27,19 @@ export const FAVORITES: readonly Favorite[] = [
   ...ANIME_FAVORITES,
 ];
 
-const favoritesByName = new Map<string, Favorite>();
+type KnownFavorite = Pick<Favorite, "title" | "themes">;
+const favoritesByName = new Map<string, KnownFavorite>();
 for (const favorite of FAVORITES) {
   const name = favorite.title.toLowerCase();
   if (!favoritesByName.has(name)) favoritesByName.set(name, favorite);
 }
 
-/** Returns undefined for favorites people typed in that we have no data for. */
-export function findFavorite(name: string): Favorite | undefined {
+/** Adds favorites the AI recognized, so theme matching can use them too. */
+export function registerFavorites(favorites: readonly KnownFavorite[]): void {
+  for (const favorite of favorites) favoritesByName.set(favorite.title.toLowerCase(), favorite);
+}
+
+/** Returns undefined for favorites we have no themes for. */
+export function findFavorite(name: string): KnownFavorite | undefined {
   return favoritesByName.get(name.toLowerCase());
 }

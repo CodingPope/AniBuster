@@ -1,9 +1,9 @@
 import type { MembershipCard } from "@/lib/card/card";
-import { findFavorite, getTitle, TITLES, type AnimeTitle, type Favorite, type Theme } from "@/lib/catalog";
+import { findFavorite, getTitle, TITLES, type AnimeTitle, type Theme } from "@/lib/catalog";
 import { hoursToWatch } from "@/lib/catalog/describe";
 import { hash } from "@/lib/hash";
 
-/** Simple theme matching. It stands in for the AI until the UI calls the endpoint. */
+/** Simple theme matching. It fills swaps, and stands in for the AI when that can't be reached. */
 
 export const PICK_ROLES = ["Safe bet", "Wild card", "Hidden gem"] as const;
 export type PickRole = (typeof PICK_ROLES)[number];
@@ -28,7 +28,7 @@ export function fitsCard(title: AnimeTitle, card: MembershipCard): boolean {
   if (card.time === "haul" && hours < 9.5) return false;
   if (card.completeOnly && title.status !== "complete") return false;
   if (card.audio === "dub" && !title.dubbed) return false;
-  if (title.warnings.some((warning) => (card.avoid as readonly string[]).includes(warning))) return false;
+  if (title.warnings.some((warning) => card.avoid.includes(warning))) return false;
 
   const name = title.title.toLowerCase();
   return ![...card.favorites, ...card.seen].some((known) => known.toLowerCase() === name);
@@ -42,7 +42,7 @@ function scoreTitle(title: AnimeTitle, card: MembershipCard, taste: TasteProfile
   });
   if (card.experience === "never") score += title.beginnerFriendly ? 2.5 : -3;
   if (card.experience === "loads") score += (title.fame - 1) * 1.6;
-  return score + (hash(title.id) % 10) / 20; // a stable nudge so ties don't clump
+  return score + (hash(title.id) % 10) / 20; // breaks ties the same way every time
 }
 
 /** Every title that fits the card, best match first, ready to stock the wall. */
@@ -68,9 +68,13 @@ function scoreForRole(title: AnimeTitle, role: PickRole, card: MembershipCard, t
     case "Hidden gem":
       return score + { 1: 0, 2: 6, 3: 20 }[title.fame];
     case "Wild card": {
-      // One foot in familiar territory, the rest somewhere new.
+      // Rewards one theme they already like and several they haven't tried.
       const known = title.themes.filter((theme) => taste.has(theme)).length;
       return (known ? 4 : 0) + (title.themes.length - known) * 2.2 + score * 0.25;
+    }
+    default: {
+      const _exhaustive: never = role;
+      return _exhaustive;
     }
   }
 }
@@ -110,7 +114,7 @@ function continueSentence(line: string): string {
 
 /** Explains a pick through the favorite it has the most in common with. */
 export function staffNote(title: AnimeTitle, card: MembershipCard): StaffNote {
-  let closest: Favorite | undefined;
+  let closest: ReturnType<typeof findFavorite>;
   let mostShared = 0;
   for (const name of card.favorites) {
     const favorite = findFavorite(name);

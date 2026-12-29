@@ -7,7 +7,7 @@ import { Combobox } from "@/components/ui/Combobox";
 import {
   addEntry, MAX_FAVORITES, MAX_MOODS, MIN_FAVORITES, MOODS, type Experience, type MembershipCard,
 } from "@/lib/card/card";
-import { FAVORITES } from "@/lib/catalog";
+import { useFavoriteOptions } from "@/hooks/useFavoriteOptions";
 import type { Commitment } from "@/lib/catalog/describe";
 import { MoreOptions } from "./MoreOptions";
 import { TokenList } from "./TokenList";
@@ -37,10 +37,13 @@ interface MembershipCardFormProps {
   onShrink: () => void;
   shrinkTargetRef: RefObject<HTMLButtonElement | null>;
   onSubmit: () => void;
+  /** Set when there are picks to go back to. */
+  onReturn?: () => void;
 }
 
-export function MembershipCardForm({ card, onChange, onShrink, shrinkTargetRef, onSubmit }: MembershipCardFormProps) {
+export function MembershipCardForm({ card, onChange, onShrink, shrinkTargetRef, onSubmit, onReturn }: MembershipCardFormProps) {
   const [error, setError] = useState("");
+  const { options, load } = useFavoriteOptions();
   const favoriteRef = useRef<HTMLInputElement>(null);
   const { cardRef, counterRef, stampRef, isStamped, play } = useStampAnimation(shrinkTargetRef, onShrink);
 
@@ -63,6 +66,7 @@ export function MembershipCardForm({ card, onChange, onShrink, shrinkTargetRef, 
       <div className={styles.intro}>
         <h1>What are we watching tonight?</h1>
         <p>Tell us what you already love. We&apos;ll pull three anime off the shelf.</p>
+        {onReturn && !isStamped && <Button className={styles.return} onClick={onReturn}>Back to my picks</Button>}
       </div>
       <div ref={cardRef} className={styles.card} data-stamped={isStamped || undefined}>
         <div className={styles.head}>
@@ -73,12 +77,13 @@ export function MembershipCardForm({ card, onChange, onShrink, shrinkTargetRef, 
           <div>
             <label className={styles.label} htmlFor="favorite">Your favorites</label>
             <p className={styles.hint} id="favorite-hint">
-              Add 3 to 5 shows, movies or anime. Not in the list? Type it and press Enter.
+              Add 3 to 5 shows, movies or anime. Not in the list? Type it and press Enter. Typos are fine.
             </p>
             <Combobox
               id="favorite"
               inputRef={favoriteRef}
-              options={FAVORITES}
+              options={options}
+              onFocus={load}
               exclude={card.favorites}
               allowCustom
               placeholder={favoritesPlaceholder(card.favorites.length)}

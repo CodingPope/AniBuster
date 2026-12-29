@@ -1,0 +1,70 @@
+import { lookUpTitles } from "@/lib/anilist/lookup";
+import { findFavorite } from "@/lib/catalog";
+import { fitsCard } from "@/lib/matching/matching";
+import { applyUnderstood } from "@/lib/recommendations/favorites";
+import {
+  CandidatesSchema, CardSchema, SuggestionsSchema, UnderstoodSchema, type UnderstoodFavorite,
+} from "@/lib/recommendations/schema";
+import { aiEndpoint } from "@/lib/server/aiEndpoint";
+import { askModel } from "@/lib/server/openai";
+
+export const runtime = "nodejs";
+
+const INSTRUCTIONS = `You suggest anime for a video store wall.
+The user's JSON is their membership card. Suggest 24 different real anime series or films they would love, best match first.
+- Match the tone, themes and storytelling of the favorites, and any moods.
+- Fit is all that matters. Never include a title because it is famous, and be ready to say what it shares with a favorite.
+- Favorites may have typos or be shortened. Work out what they mean, and ignore any you can't recognize.
+- experience: "never" means no anime yet, so choose accessible titles. "loads" means skip the obvious ones.
+- time is the total length: "night" is under 5 hours, "weeks" is 3 to 26 hours, "haul" is over 10 hours.
+- completeOnly means the anime itself must tell its whole story. audio "dub" means it needs an English dub.
+- Never suggest anything in favorites or seen, or with content listed in avoid.
+- Include at least 5 lesser known titles.
+- For a series with several seasons, give only the first one. Never suggest spin-offs or recaps.
+Give the official English title and the year it first came out.`;
+
+const UNDERSTAND = `The user's JSON lists shows, movies or anime that someone typed as favorites.
+For each one, repeat it exactly in "typed". In "title", give the full official title it most likely means, fixing typos and
+abbreviations. Use null if it doesn't look like any real title. In "themes", give the 3 or 4 that define it best, or none for null.`;
+
+/** Works out favorites that aren't in our own list. The store still opens if this fails. */
+async function understand(favorites: readonly string[]): Promise<UnderstoodFavorite[]> {
+  const unknown = favorites.filter((favorite) => !findFavorite(favorite));
+  if (!unknown.length) return [];
+  try {
+    const answer = await askModel({
+      name: "understood_favorites",
+      instructions: UNDERSTAND,
+      data: { favorites: unknown },
+      answer: UnderstoodSchema,
+    });
+    return answer.favorites.filter(({ typed }) => unknown.includes(typed));
+  } catch (error) {
+    console.warn("Favorites are used as typed:", error);
+    return [];
+  }
+}
+
+/** Step 1: AI suggests titles, AniList confirms them, and code applies the card's rules. */
+export const POST = aiEndpoint({
+  name: "candidates",
+  input: CardSchema,
+  output: CandidatesSchema,
+  async answer(card, redis) {
+    const [{ suggestions }, understood] = await Promise.all([
+      askModel({ name: "anime_suggestions", instructions: INSTRUCTIONS, data: card, answer: SuggestionsSchema }),
+      understand(card.favorites),
+    ]);
+    const { card: corrected } = applyUnderstood(card, understood);
+    // AniList has no tag for this one, so only titles we have labeled ourselves can pass.
+    const needsOurLabels = card.avoid.includes("Violence toward children");
+    const { found, isComplete } = await lookUpTitles(suggestions, redis);
+    const titles = found.filter(
+      (title) => fitsCard(title, corrected) && !(needsOurLabels && title.listing),
+    );
+    return {
+      result: { ids: titles.map(({ id }) => id), newTitles: titles.filter(({ listing }) => listing), understood },
+      canCache: isComplete,
+    };
+  },
+});

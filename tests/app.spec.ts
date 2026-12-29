@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PicksRequestSchema } from "@/lib/recommendations/schema";
 
 const FAVORITES = ["Breaking Bad", "Severance", "Dark"];
 
@@ -10,6 +11,16 @@ async function addFavorites(page: Page, favorites = FAVORITES) {
     await expect(page.getByRole("button", { name: `Remove ${favorite}` })).toBeVisible();
   }
 }
+
+const COVER_IMAGES = "https://s4.anilist.co/**";
+const FAKE_COVER = '<svg xmlns="http://www.w3.org/2000/svg" width="460" height="650"><rect width="460" height="650" fill="teal"/></svg>';
+
+// Keeps the tests from downloading real images or paying for AI. An empty answer makes
+// the store fall back to theme matching.
+test.beforeEach(async ({ page }) => {
+  await page.route(COVER_IMAGES, (route) => route.fulfill({ contentType: "image/svg+xml", body: FAKE_COVER }));
+  await page.route("/api/**", (route) => route.fulfill({ json: {} }));
+});
 
 /** Fills in the card and waits for all three picks. */
 async function openStore(page: Page) {
@@ -45,6 +56,16 @@ test.describe("membership card", () => {
     await expect(input).toBeFocused();
   });
 
+  test("finds shows and movies despite typos", async ({ page }) => {
+    await page.goto("/");
+    const input = page.getByRole("combobox", { name: "Your favorites" });
+    await input.fill("star trek");
+    await expect(page.getByRole("option", { name: "Star Trek: The Next Generation" })).toBeVisible();
+    await input.fill("intersteler");
+    await page.getByRole("option", { name: "Interstellar" }).click();
+    await expect(page.getByRole("button", { name: "Remove Interstellar" })).toBeVisible();
+  });
+
   test("allows two moods at most", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("checkbox", { name: "Dark" }).check();
@@ -77,6 +98,169 @@ test("goes from card to receipt with full animation", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test.describe("AI picks", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  const NEW_TITLE = {
+    id: "anilist-1", anilistId: 1, title: "Brand New Show", year: 2020, episodes: 12, minutesPerEpisode: 24,
+    status: "unknown", fame: 3, beginnerFriendly: false, dubbed: null, art: "moon", themes: ["Dark"], warnings: [],
+    blurb: "A show that is not in the samples.", staffLine: "AniList lists it under dark.",
+    listing: {
+      coverUrl: "https://s4.anilist.co/new.jpg",
+      streaming: ["Netflix", "Hulu"].map((site) => ({ site, url: `https://${site}.example/` })),
+    },
+  };
+
+  test("shows the AI's picks and reasons, chosen from the wall", async ({ page }) => {
+    await page.route("/api/candidates", (route) =>
+      route.fulfill({ json: { ids: ["anilist-1", "monster", "death-note"], newTitles: [NEW_TITLE], understood: [] } }));
+    await page.route("/api/recommendations", (route) => {
+      const { candidates } = PicksRequestSchema.parse(route.request().postDataJSON());
+      expect(candidates.slice(0, 3).map(({ id }) => id)).toEqual(["anilist-1", "monster", "death-note"]);
+      const pick = (candidateId: string) => ({ candidateId, favorite: "Severance", reason: "Same quiet dread." });
+      return route.fulfill({
+        json: { safeBet: pick("death-note"), wildCard: pick("monster"), hiddenGem: pick("anilist-1") },
+      });
+    });
+    await page.route("/api/streaming", (route) =>
+      route.fulfill({
+        json: {
+          services: ["Netflix", "Tubi"], hasOthers: false,
+          sourceUrl: "https://www.justwatch.com/us/tv-show/new",
+        },
+      }));
+    await openStore(page);
+    expect(await pickNames(page)).toEqual([
+      "Safe bet: Death Note. Open details.",
+      "Wild card: Monster. Open details.",
+      "Hidden gem: Brand New Show. Open details.",
+    ]);
+
+    await pickCases(page).last().click();
+    const back = page.getByRole("region", { name: "Back of the case" });
+    await expect(back.getByText("Because you liked Severance")).toBeVisible();
+    await expect(back.getByText("Same quiet dread.")).toBeVisible();
+
+    // Netflix has a direct link from AniList. Tubi doesn't, and Hulu isn't available in the US.
+    await expect(back.getByRole("link", { name: "Netflix" })).toHaveAttribute("href", "https://Netflix.example/");
+    await expect(back.getByRole("img", { name: "Tubi" })).toBeVisible();
+    await expect(back.getByRole("link", { name: "Hulu" })).toHaveCount(0);
+  });
+
+  test("says when a pick isn't streaming", async ({ page }) => {
+    await page.route("/api/candidates", (route) =>
+      route.fulfill({
+        json: {
+          ids: ["anilist-1", "monster", "death-note"],
+          newTitles: [{ ...NEW_TITLE, listing: { ...NEW_TITLE.listing, streaming: [] } }],
+          understood: [],
+        },
+      }));
+    await page.route("/api/recommendations", (route) => {
+      const pick = (candidateId: string) => ({ candidateId, favorite: "Severance", reason: "Same quiet dread." });
+      return route.fulfill({
+        json: { safeBet: pick("anilist-1"), wildCard: pick("monster"), hiddenGem: pick("death-note") },
+      });
+    });
+    await page.route("/api/streaming", (route) =>
+      route.fulfill({ json: { services: [], hasOthers: false, sourceUrl: "https://www.justwatch.com/us/tv-show/new" } }));
+    await openStore(page);
+    await pickCases(page).first().click();
+    await expect(page.getByText("Not currently streaming")).toBeVisible();
+  });
+
+  test("fixes misspelled favorites and says which ones it didn't recognize", async ({ page }) => {
+    await page.route("/api/candidates", (route) =>
+      route.fulfill({
+        json: {
+          ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
+          understood: [
+            { typed: "braking bad", title: "Breaking Bad", themes: ["Crime"] },
+            { typed: "asdfgh", title: null, themes: [] },
+          ],
+        },
+      }));
+    await page.goto("/");
+    await addFavorites(page, ["braking bad", "asdfgh", "Dark"]);
+    await page.getByRole("button", { name: "Find my three" }).click();
+    await expect(page.getByRole("main").getByText(/We didn't recognize asdfgh\./)).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "Your card" }).click();
+    await expect(page.getByRole("button", { name: "Remove Breaking Bad" })).toBeVisible();
+  });
+
+  test("shows a loader until the picks arrive", async ({ page }) => {
+    let answer = () => {};
+    const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("/api/candidates", async (route) => {
+      await isAnswered;
+      await route.fulfill({ json: {} });
+    });
+    await page.goto("/");
+    await addFavorites(page);
+    await page.getByRole("button", { name: "Find my three" }).click();
+    const loader = page.locator("main [class*=TapeLoader] svg");
+    await expect(loader).toBeInViewport();
+    answer();
+    await expect(pickCases(page)).toHaveCount(3, { timeout: 20_000 });
+    await expect(loader).toBeHidden();
+  });
+
+  test("says so when the AI can't be reached", async ({ page }) => {
+    await page.route("/api/candidates", (route) => route.fulfill({ status: 503, json: {} }));
+    await openStore(page);
+    await expect(pickCases(page)).toHaveCount(3);
+    await expect(page.getByRole("main").getByText(/We couldn't reach the AI/)).toBeVisible();
+  });
+});
+
+test.describe("covers", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  // Needs a connection to AniList, because the server looks up the image addresses.
+  test("shows official art on the picks", async ({ page }) => {
+    await openStore(page);
+    const images = pickCases(page).locator("img");
+    await expect(images).toHaveCount(3);
+    await expect.poll(() => images.evaluateAll((all) => all.every((img) => img instanceof HTMLImageElement && img.naturalWidth > 0))).toBe(true);
+  });
+
+  test("falls back to the drawn cover when images fail", async ({ page }) => {
+    await page.route(COVER_IMAGES, (route) => route.abort());
+    await openStore(page);
+    await expect(pickCases(page).locator("svg")).toHaveCount(3);
+    await expect(page.locator("main img")).toHaveCount(0);
+  });
+});
+
+test("shares the receipt, or copies it where sharing isn't supported", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    navigator.share = async (data) => void (document.title = data?.text ?? "");
+  });
+  await openStore(page);
+  await pickCases(page).first().click();
+  await page.getByRole("button", { name: "Watch this" }).click();
+  await page.getByRole("button", { name: "Print my receipt" }).click();
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page.getByText("Shared.")).toBeVisible();
+  expect(await page.title()).toContain("*watching this one*");
+
+  await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page.getByText("Copied. Go send it to someone.")).toBeVisible();
+});
+
+test("leaving during a swap brings back the picks from before it", async ({ page }) => {
+  await openStore(page);
+  const picks = await pickNames(page);
+  await page.getByRole("button", { name: "Swap all three" }).click();
+  await expect(pickCases(page)).not.toHaveCount(3);
+  await page.getByRole("button", { name: "Your card" }).click();
+  await page.getByRole("button", { name: "Back to my picks" }).click();
+  await expect(pickCases(page)).toHaveCount(3);
+  expect(await pickNames(page)).toEqual(picks);
+});
+
 test.describe("in the store", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   test.beforeEach(({ page }) => openStore(page));
@@ -85,7 +269,7 @@ test.describe("in the store", () => {
     await pickCases(page).first().click();
     const back = page.getByRole("region", { name: "Back of the case" });
     await expect(page.getByRole("button", { name: "Close" })).toBeFocused();
-    await expect(back.getByText("Where to watch (made up)")).toBeInViewport();
+    await expect(back.getByText(/^Where to watch/)).toBeInViewport();
     await expect(back.getByText("Content warnings")).not.toBeInViewport();
 
     await back.focus();
@@ -137,6 +321,16 @@ test.describe("in the store", () => {
     await cover.click();
     await page.getByRole("dialog", { name: title }).getByRole("button").nth(2).click();
     await expect(page.getByRole("button", { name: `Your pull: ${title}. Open details.` })).toBeFocused();
+  });
+
+  test("goes to the card and back without losing the picks", async ({ page }) => {
+    const picks = await pickNames(page);
+    await page.getByRole("button", { name: "Your card" }).click();
+    await page.getByRole("button", { name: "Back to my picks" }).click();
+    await expect(page.getByRole("heading", { name: "Your three picks" })).toBeFocused();
+    expect(await pickNames(page)).toEqual(picks);
+    await page.getByRole("button", { name: "Swap all three" }).click();
+    await expect.poll(async () => (await pickNames(page)).filter((name) => picks.includes(name))).toEqual([]);
   });
 
   test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {

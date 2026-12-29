@@ -28,7 +28,7 @@
   height: 100%;
   overflow: clip;
 }
-/* The camera sits to the right of the case, so the spine shows while the print stays almost flat. */
+/* The camera sits to the right of the case, so the spine shows while the print stays flat. */
 .scene {
   position: relative;
   perspective: calc(var(--w) * 4);
@@ -41,7 +41,7 @@
   width: var(--w);
   height: var(--h);
   transform-style: preserve-3d;
-  transform: translateZ(calc(var(--d) / -2)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 175deg));
+  transform: translateZ(calc(var(--d) / -2)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 180deg));
   transition: transform 0.25s ease-out;
 }
 
