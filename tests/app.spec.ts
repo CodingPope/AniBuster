@@ -230,7 +230,7 @@ test.describe("AI picks", () => {
     await page.getByRole("button", { name: "Watch this" }).click();
     await page.getByRole("button", { name: "Print my receipt" }).click();
     await page.getByText(/^Picked from/).click();
-    await expect(page.getByText(/AI suggested titles for your card.*Simple theme matching chose all of your picks/)).toBeVisible();
+    await expect(page.getByText(/AI suggested titles for your card.*Theme and story matching chose all of your picks/)).toBeVisible();
   });
 
   test("shows a loader until the picks arrive", async ({ page }) => {

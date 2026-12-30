@@ -21,7 +21,7 @@ export interface MembershipCard {
 export const MIN_FAVORITES = 3;
 export const MAX_FAVORITES = 5;
 export const MAX_MOODS = 2;
-export const MAX_SEEN = 60;
+export const MAX_SEEN = 200;
 export const MAX_ENTRY_LENGTH = 80;
 
 export const MOODS = [

@@ -14,20 +14,21 @@ export function receiptText({ picks, lockedId, stocked }: StoreSession): string 
   return [`My ${BRAND_NAME} picks`, ...lines, `Picked from ${stocked.length} titles on my wall`].join("\n");
 }
 
-const CHOOSERS: ReadonlyArray<{ chosenBy: Pick["chosenBy"]; name: string }> = [
-  { chosenBy: "ai", name: "AI" },
-  { chosenBy: "matching", name: "simple theme matching" },
-  { chosenBy: "you", name: "you" },
-];
+const CHOOSERS = ["ai", "matching", "you"] as const satisfies ReadonlyArray<Pick["chosenBy"]>;
 
 /** Says where the titles came from and who chose the picks that are on the shelf now. */
 export function howPicked({ picks, stockedBy }: StoreSession): string {
   const wall = stockedBy === "ai"
     ? "AI suggested titles for your card, and code checked new ones on AniList."
     : "The titles on your wall came from our samples.";
-  const counts = CHOOSERS.flatMap(({ chosenBy, name }) => {
+  const names: Record<Pick["chosenBy"], string> = {
+    ai: "AI",
+    matching: stockedBy === "ai" ? "theme and story matching" : "simple theme matching", // stories are compared with AI's help
+    you: "you",
+  };
+  const counts = CHOOSERS.flatMap((chosenBy) => {
     const count = picks.filter((pick) => pick?.chosenBy === chosenBy).length;
-    return count ? [{ name, count }] : [];
+    return count ? [{ name: names[chosenBy], count }] : [];
   });
   if (!counts.length) return wall;
   if (counts.length === 1) {

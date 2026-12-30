@@ -22,6 +22,7 @@ function withLabel(option: TitleOption): TitleOption {
 /**
  * Adds the downloaded titles to our own. The card only stores names, so a movie or show that
  * shares its name with a different anime gets a label. Without it, the anime would be left off the wall.
+ * When a movie and a show share a name, the better known one keeps it and the other gets a label.
  */
 export function mergeOptions(downloaded: readonly TitleOption[]): TitleOption[] {
   const keyOf = ({ title, type }: TitleOption) => `${nameKey(title)}|${type}`;
@@ -29,6 +30,14 @@ export function mergeOptions(downloaded: readonly TitleOption[]): TitleOption[] 
   const animeYears = new Map(
     downloaded.filter(({ type }) => type === "Anime").map(({ title, year }) => [nameKey(title), year]),
   );
+
+  const taken = new Set(FAVORITES.map(({ title }) => nameKey(title)));
+  const labelIfTaken = (option: TitleOption): TitleOption => {
+    const name = nameKey(option.title);
+    if (taken.has(name)) return withLabel(option);
+    taken.add(name);
+    return option;
+  };
 
   return [...FAVORITES, ...downloaded.flatMap((option) => {
     if (known.has(keyOf(option))) return [];
@@ -39,7 +48,7 @@ export function mergeOptions(downloaded: readonly TitleOption[]): TitleOption[] 
       const isSame = sample.isFilm === (option.type === "Movie") && isSameYear(sample.year, option.year);
       return isSame ? [] : [withLabel(option)];
     }
-    if (!animeYears.has(nameKey(option.title))) return [option];
+    if (!animeYears.has(nameKey(option.title))) return [labelIfTaken(option)];
     const animeYear = animeYears.get(nameKey(option.title));
     const isSame = option.type === "TV" && (!animeYear || isSameYear(animeYear, option.year));
     return isSame ? [] : [withLabel(option)];

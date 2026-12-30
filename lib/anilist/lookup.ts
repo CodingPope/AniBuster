@@ -100,13 +100,26 @@ async function fetchTitles(ids: readonly number[]): Promise<Lookup<AnimeTitle>> 
   }
 }
 
-/** Turns the AI's suggestions into real titles, in the same order. Anything AniList can't confirm is dropped. */
-export async function lookUpTitles(suggestions: readonly Suggestion[], redis: Redis): Promise<Lookup<AnimeTitle>> {
-  const ids = await findIds(suggestions, redis);
-  const fetched = await fetchTitles(ids.found.filter((id) => !sampleTitles.has(id)));
+const MAX_DETAILS = 50; // one page
+
+interface TitleLookup {
+  /** From the AI's suggestions, in the same order. */
+  suggested: AnimeTitle[];
+  /** From AniList ids we already had, in the same order. Leaves out anything the AI suggested too. */
+  nearby: AnimeTitle[];
+  isComplete: boolean;
+}
+
+/** Turns names and ids into real titles. Only names need a search. Anything AniList can't confirm is dropped. */
+export async function lookUpTitles(
+  suggestions: readonly Suggestion[], nearbyIds: readonly number[], redis: Redis,
+): Promise<TitleLookup> {
+  const { found: suggestedIds, isComplete } = await findIds(suggestions, redis);
+  const otherIds = nearbyIds.filter((id) => !suggestedIds.includes(id));
+  const fetched = await fetchTitles(
+    [...suggestedIds, ...otherIds].filter((id) => !sampleTitles.has(id)).slice(0, MAX_DETAILS),
+  );
   const titles = new Map([...sampleTitles, ...fetched.found.map((title) => [title.anilistId, title] as const)]);
-  return {
-    found: ids.found.flatMap((id) => titles.get(id) ?? []),
-    isComplete: ids.isComplete && fetched.isComplete,
-  };
+  const titlesFor = (ids: readonly number[]) => ids.flatMap((id) => titles.get(id) ?? []);
+  return { suggested: titlesFor(suggestedIds), nearby: titlesFor(otherIds), isComplete: isComplete && fetched.isComplete };
 }

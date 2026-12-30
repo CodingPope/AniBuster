@@ -1,14 +1,17 @@
 import { lookUpTitles } from "@/lib/anilist/lookup";
-import { findFavorite } from "@/lib/catalog";
+import type { MembershipCard } from "@/lib/card/card";
+import { findFavorite, getTitle, type AnimeTitle } from "@/lib/catalog";
 import type { Commitment } from "@/lib/catalog/describe";
 import { SEARCHES_PER_DAY } from "@/lib/dailyLimit";
-import { fitsCard } from "@/lib/matching/matching";
-import { applyUnderstood } from "@/lib/recommendations/favorites";
-import {
-  CandidatesSchema, CardSchema, suggestionsSchemaFor, UnderstoodSchema, type UnderstoodFavorite,
-} from "@/lib/recommendations/schema";
+import { buildPool, canOffer } from "@/lib/matching/matching";
+import { applyUnderstood, meaningOf, recognizedOnly } from "@/lib/recommendations/favorites";
+import { CandidatesRequestSchema, CandidatesSchema, suggestionsSchemaFor } from "@/lib/recommendations/schema";
 import { aiEndpoint } from "@/lib/server/aiEndpoint";
+import { describeFavorites, resolveFavorites, type FavoriteStory } from "@/lib/server/favorites";
 import { askModel } from "@/lib/server/openai";
+import { embedFavorites, embedTitles, findStoriesLike } from "@/lib/server/storySearch";
+import { isSettled, namedChoices, type Taste } from "@/lib/taste/taste";
+import { storyMatch, unpack, type PackedVector, type Vector } from "@/lib/taste/vectors";
 
 export const runtime = "nodejs";
 
@@ -26,69 +29,120 @@ The user's JSON is their membership card. Suggest 24 different real anime series
 - Start each one with its real episode count. If a title you have in mind is a different length, pick another title.
 - Match the tone, themes and storytelling of the favorites, and any moods.
 - Fit is all that matters. Never include a title because it is famous, and be ready to say what it shares with a favorite.
-- Favorites may have typos or be shortened. Work out what they mean, and ignore any you can't recognize.
+- "liked" lists anime they chose here before, so lean toward what those share. "disliked" ones weren't for them, so avoid close
+  relatives. They found the "tooDark" ones too dark, so go lighter than those. The favorites still matter most.
 - experience: "never" means no anime yet, so choose accessible titles. "loads" means skip the obvious ones.
 - completeOnly means the anime itself must tell its whole story. audio "dub" means it needs an English dub.
-- Never suggest anything in favorites or seen, or with content listed in avoid.
+- Never suggest anything in favorites, seen, liked, disliked or exclude, or with content listed in avoid.
 - Include at least 5 lesser known titles.
 - For a series with several seasons, give only the first one. Never suggest spin-offs or recaps.
 Give the official English title and the year it first came out.`;
 
-const UNDERSTAND = `The user's JSON lists shows, movies or anime that someone typed as favorites.
-For each one, repeat it exactly in "typed". In "title", give the full official title it most likely means, fixing typos and
-abbreviations. A note like "(2003 movie)" says which version they mean. Use null if it doesn't look like any real title. In "themes", give the 3 or 4 that define it best, or none for null.`;
+const NEARBY_STORIES = 20;
+/** Softens the gap between first and second place, so agreement between both rankings counts for more. */
+const RANK_OFFSET = 10;
 
-interface Understanding {
-  understood: UnderstoodFavorite[];
-  /** False when the AI couldn't be asked, so the answer is worth another try. */
-  isComplete: boolean;
+interface Stories {
+  descriptions: FavoriteStory[];
+  /** Undefined when they couldn't be made. */
+  vectors?: Record<string, PackedVector>;
+  nearbyIds: number[];
 }
 
-/** Works out favorites that aren't in our own list. The store still opens if this fails. */
-async function understand(favorites: readonly string[]): Promise<Understanding> {
-  const unknown = favorites.filter((favorite) => !findFavorite(favorite));
-  if (!unknown.length) return { understood: [], isComplete: true };
+/** Describes the favorites and finds anime with similar stories. The AI's own suggestions still work if this fails. */
+async function readStories(card: MembershipCard, taste: Taste, skipIds: ReadonlySet<number>): Promise<Stories> {
+  let descriptions: FavoriteStory[] = [];
   try {
-    const answer = await askModel({
-      name: "understood_favorites",
-      instructions: UNDERSTAND,
-      data: { favorites: unknown },
-      answer: UnderstoodSchema,
-    });
-    return { understood: answer.favorites.filter(({ typed }) => unknown.includes(typed)), isComplete: true };
+    descriptions = await describeFavorites(card.favorites);
+    const vectors = await embedFavorites(descriptions);
+    const nearbyIds = await findStoriesLike({
+      favorites: Object.values(vectors).map(unpack),
+      taste, skipIds, skipNames: [...card.favorites, ...card.seen],
+      wantsFilm: card.time === "movie",
+      episodes: LENGTHS[card.time],
+    }, NEARBY_STORIES);
+    return { descriptions, vectors, nearbyIds };
   } catch (error) {
-    console.warn("Favorites are used as typed:", error);
-    return { understood: [], isComplete: false };
+    console.warn("Continuing without the story search:", error);
+    return { descriptions, nearbyIds: [] };
   }
 }
 
-/** Step 1: AI suggests titles, AniList confirms them, and code applies the card's rules. */
+async function readTitles(titles: readonly AnimeTitle[]): Promise<Record<string, PackedVector> | undefined> {
+  try {
+    return await embedTitles(titles);
+  } catch (error) {
+    console.warn("Continuing without comparing stories:", error);
+  }
+}
+
+/** Merges the AI's order with how close the stories are. Titles that do well in both come first. */
+function mergeRankings(titles: readonly AnimeTitle[], suggestedCount: number, vectors: Record<string, PackedVector>, favorites: readonly Vector[]) {
+  if (!favorites.length) return titles;
+  const matches = new Map(titles.map(({ id }) => [id, vectors[id] ? storyMatch(unpack(vectors[id]), favorites) : 0]));
+  const byStory = [...titles].sort((a, b) => (matches.get(b.id) ?? 0) - (matches.get(a.id) ?? 0));
+  const scoreOf = (title: AnimeTitle) => {
+    const suggestedAt = titles.indexOf(title);
+    return 1 / (RANK_OFFSET + byStory.indexOf(title)) + (suggestedAt < suggestedCount ? 1 / (RANK_OFFSET + suggestedAt) : 0);
+  };
+  return [...titles].sort((a, b) => scoreOf(b) - scoreOf(a));
+}
+
+/** Step 1: AI and the story search suggest titles, AniList confirms them, and code applies the card's rules. */
 export const POST = aiEndpoint({
   name: "candidates",
-  input: CardSchema,
+  input: CandidatesRequestSchema,
   output: CandidatesSchema,
   answersPerDay: SEARCHES_PER_DAY,
-  async answer(card, redis) {
+  async answer({ taste, stocked, ...card }, redis) {
+    // Unclear favorites are settled first, so nothing below is based on a typo or the wrong title.
+    const { resolved, isComplete: isResolved } = await resolveFavorites(card.favorites);
+    const { card: corrected, unrecognized } = applyUnderstood(card, resolved);
+    const basis = recognizedOnly(corrected, unrecognized);
+    const settled = taste.filter((entry) => isSettled(entry, taste));
+    const skipIds = new Set([...stocked, ...settled].map(({ anilistId }) => anilistId));
+
     const { min, max } = LENGTHS[card.time];
-    const [{ suggestions }, { understood, isComplete: isUnderstood }] = await Promise.all([
+    const [{ suggestions }, stories] = await Promise.all([
       askModel({
         name: "anime_suggestions",
         instructions: instructionsFor(card.time),
-        data: card,
+        data: { ...basis, ...namedChoices(taste), exclude: [...stocked, ...settled].map(({ title }) => title) },
         answer: suggestionsSchemaFor(min, max),
       }),
-      understand(card.favorites),
+      readStories(basis, taste, skipIds),
     ]);
-    const { card: corrected } = applyUnderstood(card, understood);
+
     // AniList has no tag for this one, so only titles we have labeled ourselves can pass.
     const needsOurLabels = card.avoid.includes("Violence toward children");
-    const { found, isComplete } = await lookUpTitles(suggestions, redis);
-    const titles = found.filter(
-      (title) => fitsCard(title, corrected) && !(needsOurLabels && title.listing),
-    );
+    const canStock = (title: AnimeTitle) =>
+      canOffer(title, corrected, taste) && !skipIds.has(title.anilistId) && !(needsOurLabels && title.listing);
+    const { suggested, nearby, isComplete } = await lookUpTitles(suggestions, stories.nearbyIds, redis);
+    const fromAi = suggested.filter(canStock);
+    const titles = [...fromAi, ...nearby.filter(canStock)];
+
+    // The browser tops up the wall with sample titles, so it needs to be able to compare those too.
+    const samples = buildPool(corrected, taste).map(getTitle).filter((title) => !titles.includes(title));
+    const titleVectors = stories.vectors && await readTitles([...titles, ...samples]);
+    const ranked = stories.vectors && titleVectors
+      ? mergeRankings(titles, fromAi.length, titleVectors, Object.values(stories.vectors).map(unpack))
+      : titles;
+
+    const themesOf = new Map(stories.descriptions.map(({ name, themes }) => [name, [...themes]]));
+    const readings = new Map(resolved.map((favorite) => [favorite.typed, favorite]));
+    const understood = card.favorites.filter((favorite) => !findFavorite(favorite)).flatMap((typed) => {
+      const reading = readings.get(typed) ?? { typed, title: typed };
+      const themes = themesOf.get(meaningOf(reading) ?? "") ?? [];
+      return readings.has(typed) || themes.length ? [{ ...reading, themes }] : [];
+    });
     return {
-      result: { ids: titles.map(({ id }) => id), newTitles: titles.filter(({ listing }) => listing), understood },
-      canCache: isComplete && isUnderstood,
+      result: {
+        ids: ranked.map(({ id }) => id),
+        newTitles: ranked.filter(({ listing }) => listing),
+        understood,
+        vectors: { titles: titleVectors ?? {}, favorites: stories.vectors ?? {} },
+      },
+      canCache: isComplete && isResolved && Boolean(titleVectors),
     };
   },
 });

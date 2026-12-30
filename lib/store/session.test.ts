@@ -92,9 +92,9 @@ describe("howPicked", () => {
 
   it("credits whoever chose the picks on the shelf", () => {
     expect(howPicked({ ...base, picks: [pick("ai"), pick("ai"), pick("ai")] })).toMatch(/AI suggested titles.* AI chose all of your picks from it\.$/);
-    expect(howPicked({ ...base, picks: [pick("matching"), pick("matching"), pick("matching")] })).toMatch(/AI suggested titles.* Simple theme matching chose all/);
+    expect(howPicked({ ...base, picks: [pick("matching"), pick("matching"), pick("matching")] })).toMatch(/AI suggested titles.* Theme and story matching chose all/);
     expect(howPicked({ ...base, picks: [pick("ai"), pick("matching"), pick("you")] })).toMatch(
-      /AI chose 1, simple theme matching chose 1 and you chose 1\.$/,
+      /AI chose 1, theme and story matching chose 1 and you chose 1\.$/,
     );
   });
 });

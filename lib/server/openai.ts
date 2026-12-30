@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { DIMENSIONS } from "@/lib/taste/vectors";
+import { EMBEDDING_MODEL } from "./storyText";
 
 const API = "https://api.openai.com/v1";
 const TIMEOUT_MS = 20_000;
@@ -56,6 +58,18 @@ export async function askModel<Answer>({ name, instructions, data, answer }: Que
   });
   const { choices } = CompletionSchema.parse(response);
   return answer.parse(JSON.parse(choices[0].message.content ?? "null"));
+}
+
+const EmbeddingsSchema = z.object({ data: z.array(z.object({ index: z.int(), embedding: z.array(z.number()).length(DIMENSIONS) })) });
+
+/** One embedding for each text, in the same order. */
+export async function embed(texts: readonly string[]): Promise<number[][]> {
+  if (!texts.length) return [];
+  const { data } = EmbeddingsSchema.parse(
+    await post("/embeddings", { model: EMBEDDING_MODEL, dimensions: DIMENSIONS, input: texts }),
+  );
+  if (data.length !== texts.length) throw new Error("Some texts came back without an embedding");
+  return data.sort((a, b) => a.index - b.index).map(({ embedding }) => embedding);
 }
 
 /** Like askModel, but the model searches the web first. Also returns the pages the search found. */

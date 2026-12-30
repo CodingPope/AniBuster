@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CARD } from "@/lib/card/card";
 import { TITLES } from "@/lib/catalog";
-import { AnimeTitleSchema, picksSchemaFor, PicksRequestSchema, CardSchema, type PicksRequest } from "./schema";
+import { AnimeTitleSchema, CandidatesRequestSchema, picksSchemaFor, PicksRequestSchema, CardSchema, type PicksRequest } from "./schema";
 
 const favorites = ["Breaking Bad", "Severance", "Dark"];
 const request: PicksRequest = {
   favorites,
   experience: "few",
   moods: [],
-  candidates: ["a", "b", "c", "d"].map((id) => ({ id, title: id, themes: ["Dark"], fame: 1, summary: "" })),
+  liked: [],
+  disliked: [],
+  candidates: ["a", "b", "c", "d"].map((id) => ({ id, title: id, themes: ["Dark"], fame: 1, summary: "", connectsTo: [] })),
 };
 const pick = (candidateId: string, favorite = "Dark") => ({ candidateId, favorite, reason: "Same slow dread." });
 const isValid = (picks: unknown) => picksSchemaFor(request).safeParse(picks).success;
@@ -30,6 +32,13 @@ describe("picks", () => {
     expect(schema.safeParse({ safeBet: pick("a"), wildCard: pick("c"), hiddenGem: pick("b") }).success).toBe(true);
   });
 
+  it("must include a wild card with a link to a favorite, when the wall has enough of them", () => {
+    const candidates = request.candidates.map((candidate) => ({ ...candidate, connectsTo: candidate.id === "a" ? [] : ["Dark"] }));
+    const schema = picksSchemaFor({ ...request, candidates });
+    expect(schema.safeParse({ safeBet: pick("b"), wildCard: pick("a"), hiddenGem: pick("c") }).success).toBe(false);
+    expect(schema.safeParse({ safeBet: pick("a"), wildCard: pick("b"), hiddenGem: pick("c") }).success).toBe(true);
+  });
+
   it("can't be requested from repeated candidates", () => {
     const [first] = request.candidates;
     expect(PicksRequestSchema.safeParse(request).success).toBe(true);
@@ -40,6 +49,10 @@ describe("picks", () => {
 it("accepts a full card and needs enough favorites", () => {
   expect(CardSchema.safeParse({ ...EMPTY_CARD, favorites }).success).toBe(true);
   expect(CardSchema.safeParse({ ...EMPTY_CARD, favorites: ["One"] }).success).toBe(false);
+});
+
+it("searches without any earlier choices when none are sent", () => {
+  expect(CandidatesRequestSchema.parse({ ...EMPTY_CARD, favorites })).toMatchObject({ taste: [], stocked: [] });
 });
 
 describe("titles from the server", () => {

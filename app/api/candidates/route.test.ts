@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EMPTY_CARD } from "@/lib/card/card";
+import { getTitle } from "@/lib/catalog";
+import { remember } from "@/lib/taste/taste";
+import { DIMENSIONS, PACKED_LENGTH } from "@/lib/taste/vectors";
 import { POST } from "./route";
 
 const saved = vi.hoisted(() => new Map<string, unknown>());
@@ -38,19 +41,38 @@ const details = (id: number, english: string) => ({
 });
 
 let suggestions: Array<{ episodes: number; title: string; year: number }>;
-let understand: () => Response;
+let resolve: () => Response;
+let embed: () => Response | undefined;
+/** What the AI was asked, in order. */
+let asked: Array<{ name: string; data: Record<string, unknown> }>;
 
 beforeEach(() => {
   saved.clear();
   counts.clear();
+  asked = [];
+  resolve = () => aiAnswer({ favorites: [] });
+  embed = () => undefined;
   for (const name of ["OPENAI_API_KEY", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]) vi.stubEnv(name, "test");
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
     const body = JSON.parse(init.body);
-    if (url.includes("openai")) {
-      return body.response_format.json_schema.name === "anime_suggestions" ? aiAnswer({ suggestions }) : understand();
+    if (url.endsWith("/embeddings")) {
+      const data = body.input.map((text: string, index: number) =>
+        ({ index, embedding: Array.from({ length: DIMENSIONS }, (_, at) => Math.sin(at * (text.length % 7 + 1))) }));
+      return embed() ?? Response.json({ data });
     }
-    if (body.variables.ids) return Response.json({ data: { Page: { media: [details(900001, "Good One"), { id: 900002 }] } } });
+    if (url.includes("openai")) {
+      const { name } = body.response_format.json_schema;
+      const data = JSON.parse(body.messages[1].content);
+      asked.push({ name, data });
+      if (name === "anime_suggestions") return aiAnswer({ suggestions });
+      if (name === "resolved_favorites") return resolve();
+      return aiAnswer({ favorites: data.favorites.map((title: string) => ({ title, themes: ["Crime"], essence: `About ${title}.` })) });
+    }
+    if (body.variables.ids) {
+      const media = body.variables.ids.map((id: number) => (id === 900002 ? { id } : details(id, id === 900001 ? "Good One" : `Title ${id}`)));
+      return Response.json({ data: { Page: { media } } });
+    }
     return Response.json({ data: { s0: { media: [found(900001, "Good One", [])] }, s1: { media: [found(900002, "Odd One", "not a list")] } } });
   });
 });
@@ -60,31 +82,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function post(favorites: string[], ip = "203.0.113.1") {
+function post(favorites: string[], ip = "203.0.113.1", more = {}) {
   const request = new NextRequest("http://localhost/api/candidates", {
-    method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify({ ...EMPTY_CARD, favorites }),
+    method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify({ ...EMPTY_CARD, favorites, ...more }),
   });
   return POST(request);
 }
-const ask = async (favorites: string[]) => (await post(favorites)).json();
+const ask = async (favorites: string[], more = {}) => (await post(favorites, undefined, more)).json();
+const KNOWN = ["Breaking Bad", "Dark", "Severance"];
+const dataFor = (name: string) => asked.find((question) => question.name === name)?.data;
 
 it("tries again after the typo check fails, instead of reusing the answer", async () => {
   suggestions = [{ episodes: 37, title: "Death Note", year: 2006 }];
-  understand = () => new Response("busy", { status: 500 });
+  resolve = () => new Response("busy", { status: 500 });
   const favorites = ["braking bad", "Dark", "Severance"];
-  expect((await ask(favorites)).understood).toEqual([]);
-  understand = () => aiAnswer({ favorites: [{ typed: "braking bad", title: "Breaking Bad", themes: ["Crime"] }] });
-  expect((await ask(favorites)).understood).toHaveLength(1);
+  expect((await ask(favorites)).understood).toEqual([{ typed: "braking bad", title: "braking bad", themes: ["Crime"] }]);
+  resolve = () => aiAnswer({ favorites: [{ typed: "braking bad", title: "Breaking Bad" }] });
+  expect((await ask(favorites)).understood).toMatchObject([{ typed: "braking bad", title: "Breaking Bad" }]);
 });
 
 it("keeps the good AniList entries when one is malformed", async () => {
   suggestions = [{ episodes: 24, title: "Good One", year: 2010 }, { episodes: 24, title: "Odd One", year: 2010 }];
-  expect((await ask(["Breaking Bad", "Dark", "Severance"])).ids).toEqual(["anilist-900001"]);
+  expect((await ask(KNOWN)).ids).toContain("anilist-900001");
 });
 
 it("gives each visitor 10 searches a day, and doesn't count saved answers", async () => {
   suggestions = [{ episodes: 37, title: "Death Note", year: 2006 }];
-  understand = () => aiAnswer({ favorites: [] });
   const card = (search: number) => ["Breaking Bad", "Dark", `Show ${search}`];
   for (let search = 1; search <= 10; search++) {
     expect((await post(card(search))).status).toBe(200);
@@ -95,4 +118,43 @@ it("gives each visitor 10 searches a day, and doesn't count saved answers", asyn
   expect(await refused.json()).toEqual({ dailyLimitResetsAt: 1_800_000_000_000 });
   expect((await post(card(1))).status).toBe(200);
   expect((await post(card(11), "203.0.113.2")).status).toBe(200);
+});
+
+it("settles unclear favorites before asking for titles, and skips that when every name is known", async () => {
+  suggestions = [{ episodes: 37, title: "Death Note", year: 2006 }];
+  resolve = () => aiAnswer({ favorites: [{ typed: "braking bad", title: "Breaking Bad" }, { typed: "asdfgh", title: null }] });
+  await ask(["braking bad", "asdfgh", "Dark"]);
+  expect(asked[0]).toEqual({ name: "resolved_favorites", data: { unclear: ["braking bad", "asdfgh"], others: ["Dark"] } });
+  expect(dataFor("anime_suggestions")).toMatchObject({ favorites: ["Breaking Bad", "Dark"] });
+
+  asked = [];
+  await ask(KNOWN);
+  expect(asked.map(({ name }) => name).sort()).toEqual(["anime_suggestions", "described_favorites"]);
+});
+
+it("leaves out what was turned down or already on the wall, and tells the AI about both", async () => {
+  suggestions = ["Death Note", "Monster", "Erased"].map((title) => ({ episodes: 24, title, year: 2010 }));
+  const taste = remember([], getTitle("death-note"), "nope");
+  const { anilistId, title } = getTitle("psycho-pass");
+  const { ids } = await ask(KNOWN, { taste, stocked: [{ anilistId, title }] });
+  expect(ids).not.toContain("death-note");
+  expect(ids).not.toContain("psycho-pass");
+  expect(dataFor("anime_suggestions")).toMatchObject({ disliked: ["Death Note"], exclude: ["Psycho-Pass", "Death Note"] });
+});
+
+it("adds titles from the story search, with vectors to compare them by", async () => {
+  suggestions = [];
+  const { ids, vectors } = await ask(KNOWN);
+  expect(ids.length).toBeGreaterThan(0);
+  expect(vectors.favorites["Breaking Bad"]).toHaveLength(PACKED_LENGTH);
+  for (const id of ids) expect(vectors.titles[id]).toHaveLength(PACKED_LENGTH);
+});
+
+it("still answers with the AI's titles when stories can't be compared, and tries again next time", async () => {
+  suggestions = [{ episodes: 37, title: "Death Note", year: 2006 }];
+  embed = () => new Response("busy", { status: 500 });
+  const first = await ask(KNOWN);
+  expect(first).toMatchObject({ ids: ["death-note"], vectors: { titles: {}, favorites: {} } });
+  embed = () => undefined;
+  expect((await ask(KNOWN)).vectors.favorites).not.toEqual({});
 });

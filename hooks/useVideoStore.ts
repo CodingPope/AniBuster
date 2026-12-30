@@ -13,6 +13,7 @@ import {
   type Pick, type SlotIndex, type SlotSelection, type StoreSession,
 } from "@/lib/store/session";
 import { planSwap, type SwapReason } from "@/lib/store/swapReasons";
+import { EMPTY_TASTE } from "@/lib/taste/taste";
 import { matchesMedia, pause, prefersReducedMotion, wait, WIDE_SCREEN } from "./media";
 import { useFlight } from "./useFlight";
 import { useFlow, type Step } from "./useFlow";
@@ -209,7 +210,7 @@ export function useVideoStore() {
 
       commit(createSession(typedCard, matchesMedia(WIDE_SCREEN), []));
       announce("Checking the back room for titles that fit your card.");
-      const suggestReply = await searchWall(step, fetchCandidates(typedCard));
+      const suggestReply = await searchWall(step, fetchCandidates(typedCard, EMPTY_TASTE));
       const suggested = suggestReply.status === "answered" ? suggestReply.answer : undefined;
       const { card, unrecognized } = applyUnderstood(typedCard, suggested?.understood ?? []);
       cardStorage.set(card);
@@ -223,7 +224,7 @@ export function useVideoStore() {
       const wallIds = pool.slice(0, titleCellIndexes(current()).length);
       const basis = recognizedOnly(card, unrecognized);
       const canAskAi = suggested && basis.favorites.length > 0;
-      const choosing = canAskAi ? fetchPicks(basis, wallIds) : Promise.resolve(undefined);
+      const choosing = canAskAi ? fetchPicks(basis, EMPTY_TASTE, wallIds) : Promise.resolve(undefined);
       announce("Stocking the wall.");
       await stockWall(step);
       announce("Narrowing it down to three.");
@@ -289,7 +290,10 @@ export function useVideoStore() {
       let ranOut = false;
       for (const slot of slots) {
         const covers = coversOnWall(current()).map(({ titleId }) => titleId);
-        const titleId = chooseForRole(PICK_ROLES[slot], covers, cardStorage.get());
+        const titleId = chooseForRole(PICK_ROLES[slot], covers, {
+          card: recognizedOnly(cardStorage.get(), current().unrecognized),
+          others: current().picks.flatMap((pick) => pick?.titleId ?? []),
+        });
         if (titleId) await flyToShelf(step, slot, { titleId, role: PICK_ROLES[slot], chosenBy: "matching" });
         else ranOut = true;
       }
