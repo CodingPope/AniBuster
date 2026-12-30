@@ -10,6 +10,7 @@ import { aiEndpoint } from "@/lib/server/aiEndpoint";
 import { describeFavorites, resolveFavorites, type FavoriteStory } from "@/lib/server/favorites";
 import { askModel } from "@/lib/server/openai";
 import { embedFavorites, embedTitles, findStoriesLike } from "@/lib/server/storySearch";
+import { recordFallback } from "@/lib/server/telemetry";
 import { isSettled, namedChoices, type Taste } from "@/lib/taste/taste";
 import { storyMatch, unpack, type PackedVector, type Vector } from "@/lib/taste/vectors";
 
@@ -64,6 +65,7 @@ async function readStories(card: MembershipCard, taste: Taste, skipIds: Readonly
     return { descriptions, vectors, nearbyIds };
   } catch (error) {
     console.warn("Continuing without the story search:", error);
+    recordFallback("no_story_search");
     return { descriptions, nearbyIds: [] };
   }
 }
@@ -73,6 +75,7 @@ async function readTitles(titles: readonly AnimeTitle[]): Promise<Record<string,
     return await embedTitles(titles);
   } catch (error) {
     console.warn("Continuing without comparing stories:", error);
+    recordFallback("no_title_vectors");
   }
 }
 

@@ -7,6 +7,7 @@ import { nameKey } from "@/lib/names";
 import { DescribedSchema, ResolvedSchema, type ResolvedFavorite } from "@/lib/recommendations/schema";
 import { askModel } from "./openai";
 import { DESCRIBE } from "./storyText";
+import { recordFallback } from "./telemetry";
 
 const RESOLVE = `The user's JSON has "unclear", names someone typed as favorite shows, movies or anime, and "others", the rest of their favorites.
 For each unclear one, repeat it exactly in "typed". In "title", give the full official title it most likely means, fixing typos and
@@ -52,6 +53,7 @@ export async function resolveFavorites(favorites: readonly string[]): Promise<Re
     return { resolved: answer.favorites.filter(({ typed }) => unclear.includes(typed)), isComplete: true };
   } catch (error) {
     console.warn("Favorites are used as typed:", error);
+    recordFallback("favorites_as_typed");
     return { resolved: [], isComplete: false };
   }
 }

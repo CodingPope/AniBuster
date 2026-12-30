@@ -4,10 +4,13 @@ import { EMPTY_CARD } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
 import { remember } from "@/lib/taste/taste";
 import { DIMENSIONS, PACKED_LENGTH } from "@/lib/taste/vectors";
+import type { RequestEvent } from "@/lib/server/telemetry";
 import { POST } from "./route";
 
 const saved = vi.hoisted(() => new Map<string, unknown>());
 const counts = vi.hoisted(() => new Map<string, number>());
+const events = vi.hoisted(() => [] as unknown[]);
+vi.mock("next/server", async (load) => ({ ...(await load<typeof import("next/server")>()), after: (task: () => unknown) => void task() }));
 vi.mock("@upstash/ratelimit", () => ({
   Ratelimit: class {
     static slidingWindow = () => Infinity;
@@ -26,11 +29,23 @@ vi.mock("@upstash/redis", () => ({
     get = async (key: string) => saved.get(key) ?? null;
     set = async (key: string, value: unknown) => void saved.set(key, value);
     mget = async (keys: string[]) => keys.map((key) => saved.get(key) ?? null);
-    pipeline = () => ({ set: (key: string, value: unknown) => void saved.set(key, value), exec: async () => [] });
+    pipeline = () => {
+      const pipeline = {
+        set: (key: string, value: unknown) => void saved.set(key, value),
+        lpush: (_key: string, event: unknown) => (events.push(event), pipeline),
+        ltrim: () => pipeline,
+        expire: () => pipeline,
+        exec: async () => [],
+      };
+      return pipeline;
+    };
   },
 }));
 
-const aiAnswer = (content: unknown) => Response.json({ choices: [{ message: { content: JSON.stringify(content) } }] });
+const aiAnswer = (content: unknown) => Response.json({
+  choices: [{ message: { content: JSON.stringify(content) } }],
+  usage: { prompt_tokens: 1000, prompt_tokens_details: { cached_tokens: 400 }, completion_tokens: 200 },
+});
 const found = (id: number, english: string, synonyms: unknown) => ({
   id, format: "TV", synonyms, title: { english, romaji: null }, startDate: { year: 2010 },
 });
@@ -49,11 +64,14 @@ let asked: Array<{ name: string; data: Record<string, unknown> }>;
 beforeEach(() => {
   saved.clear();
   counts.clear();
+  events.length = 0;
   asked = [];
   resolve = () => aiAnswer({ favorites: [] });
   embed = () => undefined;
   for (const name of ["OPENAI_API_KEY", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]) vi.stubEnv(name, "test");
+  vi.stubEnv("OPENAI_MODEL", "gpt-6-luna");
   vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
   vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
     const body = JSON.parse(init.body);
     if (url.endsWith("/embeddings")) {
@@ -157,4 +175,32 @@ it("still answers with the AI's titles when stories can't be compared, and tries
   expect(first).toMatchObject({ ids: ["death-note"], vectors: { titles: {}, favorites: {} } });
   embed = () => undefined;
   expect((await ask(KNOWN)).vectors.favorites).not.toEqual({});
+});
+
+it("records what each request cost and where it fell short, but nothing the visitor typed", async () => {
+  suggestions = [{ episodes: 37, title: "Death Note", year: 2006 }];
+  embed = () => new Response("busy", { status: 500 });
+  await ask(KNOWN);
+  embed = () => undefined;
+  await ask(KNOWN);
+  await ask(KNOWN);
+
+  const [degraded, whole, reused] = events as RequestEvent[];
+  expect(degraded).toMatchObject({ endpoint: "candidates", outcome: "answered", fallbacks: ["no_story_search"] });
+  expect(degraded.calls.find(({ name }) => name === "embeddings")).toMatchObject({ error: "status_500" });
+  expect(whole).toMatchObject({ outcome: "answered", fallbacks: [] });
+  const suggesting = whole.calls.find(({ name }) => name === "anime_suggestions");
+  expect(suggesting).toMatchObject({ inputTokens: 1000, cachedTokens: 400, outputTokens: 200 });
+  expect(suggesting?.costUsd).toBeCloseTo(0.000164, 9);
+  expect(reused).toMatchObject({ outcome: "cached", calls: [] });
+  for (const secret of [...KNOWN, "203.0.113.1"]) expect(JSON.stringify(events)).not.toContain(secret);
+});
+
+it("counts the tokens of an answer that couldn't be used", async () => {
+  suggestions = [{ episodes: 1, title: "Too Short", year: 2006 }];
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect((await post(KNOWN)).status).toBe(502);
+  const [failed] = events as RequestEvent[];
+  expect(failed.outcome).toBe("failed");
+  expect(failed.calls.find(({ name }) => name === "anime_suggestions")).toMatchObject({ error: "bad_answer", outputTokens: 200 });
 });

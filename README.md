@@ -91,6 +91,12 @@ Choices are saved in the browser, next to the card, and sent with each search. T
 
 The search box has about 7,900 movies, shows and anime from [Wikidata](https://www.wikidata.org) (CC0). It still finds a title when a word is off by a letter or two, or a space or hyphen is missing. A movie or show that shares its name with a different anime is labeled, such as "Monster (2003 movie)". When a movie and a show share a name, the lesser-known one is labeled. The list is a static file that loads when the box is first focused. Anything missing from it can still be typed in. TMDB isn't used because its API terms ban use with AI.
 
+## Monitoring
+
+Every request to an AI endpoint is recorded: how it ended, how long it took, which model calls it made with their tokens and estimated cost, and any part that had to be skipped. It is printed to the server log and kept in Redis for 30 days. What visitors type and their IP addresses are never recorded.
+
+`npm run ai:report` sums up the last seven days, or `npm run ai:report 30` for longer. Prices are typed by hand in `lib/server/prices.ts`, so update them when the model changes.
+
 ## Checks
 
 GitHub Actions runs all of these for pull requests and for pushes to `main`.

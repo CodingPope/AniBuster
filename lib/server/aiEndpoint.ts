@@ -4,6 +4,7 @@ import { Redis } from "@upstash/redis";
 import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
 import type { DailyLimit } from "@/lib/dailyLimit";
+import { startTrace } from "./telemetry";
 
 interface AiEndpoint<Input, Output> {
   name: string;
@@ -57,6 +58,7 @@ export function aiEndpoint<Input, Output>({
     if (!OPENAI_API_KEY || !url || !token) return jsonError("Recommendations are not configured.", 503);
 
     const redis = new Redis({ url, token });
+    const trace = startTrace(name, redis);
     const cacheKey = `ani-buster:${name}:v7:${sha256(JSON.stringify(parsed.data))}`;
     const visitor = sha256(ip);
     try {
@@ -66,10 +68,16 @@ export function aiEndpoint<Input, Output>({
         prefix: `ani-buster:limit:${name}`,
       });
       const minute = await countUse(perMinute, visitor);
-      if (!minute.isAllowed) return jsonError("Too many requests. Try again shortly.", 429, minute.headers);
+      if (!minute.isAllowed) {
+        trace.finish("limited");
+        return jsonError("Too many requests. Try again shortly.", 429, minute.headers);
+      }
 
       const saved = output.safeParse(await redis.get(cacheKey));
-      if (saved.success) return NextResponse.json(saved.data);
+      if (saved.success) {
+        trace.finish("cached");
+        return NextResponse.json(saved.data);
+      }
 
       const perDay = new Ratelimit({
         redis,
@@ -78,25 +86,29 @@ export function aiEndpoint<Input, Output>({
       });
       const day = await countUse(perDay, visitor);
       if (!day.isAllowed) {
+        trace.finish("limited");
         const limit: DailyLimit = { dailyLimitResetsAt: day.reset };
         return NextResponse.json(limit, { status: 429, headers: day.headers });
       }
     } catch (error) {
       // Without the limit, anyone could run up the bill, so stop here.
-      console.error(`${name}: rate limit or cache failed:`, error);
+      console.error(`${name} ${trace.id}: rate limit or cache failed:`, error);
+      trace.finish("failed");
       return jsonError("Recommendations are temporarily unavailable.", 503);
     }
 
     try {
-      const { result, canCache } = await answer(parsed.data, redis);
+      const { result, canCache } = await trace.run(() => answer(parsed.data, redis));
       if (canCache) {
         await redis.set(cacheKey, result, { ex: cacheSeconds }).catch((error: unknown) => {
-          console.error(`${name}: answer could not be cached:`, error);
+          console.error(`${name} ${trace.id}: answer could not be cached:`, error);
         });
       }
+      trace.finish("answered");
       return NextResponse.json(result);
     } catch (error) {
-      console.error(`${name}: no usable answer:`, error);
+      console.error(`${name} ${trace.id}: no usable answer:`, error);
+      trace.finish("failed");
       return jsonError("Recommendations are temporarily unavailable.", 502);
     }
   };
