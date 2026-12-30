@@ -93,6 +93,8 @@ The search box has about 7,900 movies, shows and anime from [Wikidata](https://w
 
 ## Checks
 
+GitHub Actions runs all of these for pull requests and for pushes to `main`.
+
 - `npm run typecheck`
 - `npm run lint`
 - `npm test`
