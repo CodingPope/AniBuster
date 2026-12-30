@@ -31,8 +31,8 @@ if (!events.length) {
   console.log(`Cost: ${dollars(costUsd)}${costPerSearchUsd === null ? "" : `, or ${dollars(costPerSearchUsd)} for each search`}`);
   if (callsWithoutPrice) console.log(`${callsWithoutPrice} calls used a model that isn't in lib/server/prices.ts, so the real cost is higher.`);
   console.log("\nRequests (times leave out saved answers)");
-  console.table(endpoints.map(({ cached, limited, failed, partial, p50Ms, p95Ms, costUsd: cost, ...rest }) => ({
-    ...rest, cached: percent(cached), limited: percent(limited), failed: percent(failed), partial: percent(partial),
+  console.table(endpoints.map(({ cached, limited, rejected, failed, partial, p50Ms, p95Ms, costUsd: cost, ...rest }) => ({
+    ...rest, cached: percent(cached), limited: percent(limited), rejected: percent(rejected), failed: percent(failed), partial: percent(partial),
     p50: seconds(p50Ms), p95: seconds(p95Ms), cost: dollars(cost),
   })));
   console.log("Model calls (tokens are averages)");

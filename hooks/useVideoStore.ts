@@ -240,8 +240,7 @@ export function useVideoStore() {
       // Picks can only come from the wall. The receipt depends on that being true.
       const wallIds = pool.slice(0, titleCellIndexes(current()).length);
       const basis = recognizedOnly(card, unrecognized);
-      const canAskAi = suggested && basis.favorites.length > 0;
-      const choosing = canAskAi ? fetchPicks(basis, taste, wallIds) : Promise.resolve(undefined);
+      const choosing = suggested?.searchId ? fetchPicks(suggested.searchId, wallIds) : Promise.resolve(undefined);
       announce("Stocking the wall.");
       await stockWall(step);
       announce("Narrowing it down to three.");
@@ -264,7 +263,7 @@ export function useVideoStore() {
 
       const skipped = unrecognized.length ? `We didn't recognize ${unrecognized.join(" or ")}. ` : "";
       const limited = [suggestReply, pickReply].find((reply) => reply?.status === "limited");
-      const basedOnRest = suggested && !canAskAi;
+      const basedOnRest = suggested && !basis.favorites.length;
       let fallback = "We couldn't reach the AI, so we matched these by theme. ";
       if (limited) fallback = dailyLimitMessage(limited.resetsAt);
       else if (basedOnRest) fallback = "We went by the rest of your card. ";

@@ -36,6 +36,7 @@ export function summarize(events: readonly RequestEvent[]) {
         requests: group.length,
         cached: shareOf(group, ({ outcome }) => outcome === "cached"),
         limited: shareOf(group, ({ outcome }) => outcome === "limited"),
+        rejected: shareOf(group, ({ outcome }) => outcome === "rejected"),
         failed: shareOf(group, ({ outcome }) => outcome === "failed"),
         /** Answered, but with a part missing. */
         partial: shareOf(group, ({ outcome, fallbacks }) => outcome === "answered" && fallbacks.length > 0),

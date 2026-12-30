@@ -48,7 +48,7 @@ AniList is free for non-commercial use, and for apps earning under $150 a month.
    - Then two things run at once. AI suggests 24 titles, and is told to ignore how famous they are. The story search finds 20 more.
    - Code confirms each title on AniList, reads its facts there, and drops anything that breaks the card's rules. Titles that rank well with both come first.
 2. The wall is stocked with those titles. Sample titles that fit the card top it up.
-3. `POST /api/recommendations` takes the titles on the wall. AI picks three and explains each one. The hidden gem has to be a lesser-known title, and the wild card has to connect to a favorite, whenever the wall has enough of them. It can only answer with ids and favorites from the request.
+3. `POST /api/recommendations` takes the id of that search and the ids of the titles on the wall. The server looks up everything else in what it saved during the search, so nobody can change what the AI is told about a title. AI picks three and explains each one. The hidden gem has to be a lesser-known title, and the wild card has to connect to a favorite, whenever the wall has enough of them. It can only answer with ids and favorites from that search. Searches are kept for two hours.
 
 If the AI can't be reached, the store uses the sample titles and theme matching, and says so. Swaps never call the AI. They compare themes and stories in the browser, and avoid a title that is nearly the same as another pick. The receipt says who chose each pick. If the card is edited and someone goes back to their picks, the picks stay and the wall follows the new card.
 

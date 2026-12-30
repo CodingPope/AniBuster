@@ -19,6 +19,9 @@ interface AiEndpoint<Input, Output> {
   answer: (input: Input, redis: Redis) => Promise<{ result: Output; canCache: boolean }>;
 }
 
+/** Throw this from `answer` when the request is at fault, not us. */
+export class RejectedRequest extends Error {}
+
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 function jsonError(message: string, status: number, headers?: HeadersInit) {
@@ -59,7 +62,7 @@ export function aiEndpoint<Input, Output>({
 
     const redis = new Redis({ url, token });
     const trace = startTrace(name, redis);
-    const cacheKey = `ani-buster:${name}:v7:${sha256(JSON.stringify(parsed.data))}`;
+    const cacheKey = `ani-buster:${name}:v8:${sha256(JSON.stringify(parsed.data))}`;
     const visitor = sha256(ip);
     try {
       const perMinute = new Ratelimit({
@@ -107,6 +110,10 @@ export function aiEndpoint<Input, Output>({
       trace.finish("answered");
       return NextResponse.json(result);
     } catch (error) {
+      if (error instanceof RejectedRequest) {
+        trace.finish("rejected");
+        return jsonError(error.message, 400);
+      }
       console.error(`${name} ${trace.id}: no usable answer:`, error);
       trace.finish("failed");
       return jsonError("Recommendations are temporarily unavailable.", 502);

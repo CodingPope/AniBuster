@@ -1,7 +1,8 @@
 import { SEARCHES_PER_DAY } from "@/lib/dailyLimit";
 import { PicksRequestSchema, PicksSchema, picksSchemaFor } from "@/lib/recommendations/schema";
-import { aiEndpoint } from "@/lib/server/aiEndpoint";
+import { aiEndpoint, RejectedRequest } from "@/lib/server/aiEndpoint";
 import { askModel } from "@/lib/server/openai";
+import { loadSearch } from "@/lib/server/searches";
 
 export const runtime = "nodejs";
 
@@ -24,12 +25,18 @@ export const POST = aiEndpoint({
   input: PicksRequestSchema,
   output: PicksSchema,
   answersPerDay: SEARCHES_PER_DAY,
-  async answer(request) {
+  async answer({ searchId, wallIds }, redis) {
+    const search = await loadSearch(searchId, redis);
+    if (!search) throw new RejectedRequest("That search is too old. Start a new one.");
+    const found = new Map(search.candidates.map((candidate) => [candidate.id, candidate]));
+    const candidates = wallIds.flatMap((id) => found.get(id) ?? []);
+    if (candidates.length < wallIds.length) throw new RejectedRequest("Some titles weren't part of that search.");
+    const basis = { ...search, candidates };
     const result = await askModel({
       name: "anime_picks",
       instructions: INSTRUCTIONS,
-      data: request,
-      answer: picksSchemaFor(request),
+      data: basis,
+      answer: picksSchemaFor(basis),
     });
     return { result, canCache: true };
   },

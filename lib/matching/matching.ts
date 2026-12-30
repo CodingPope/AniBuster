@@ -101,6 +101,17 @@ export function buildPool(card: MembershipCard, taste: Taste = EMPTY_TASTE): str
   return [...best, ...gems.filter((gem) => !best.includes(gem)), ...rest].map(({ id }) => id);
 }
 
+/**
+ * Where to look up titles and favorites. The browser keeps one visitor's in shared maps, which is the default.
+ * A server answers many visitors at once, so it has to pass its own or they would mix.
+ */
+export interface Knowledge {
+  favorite: typeof findFavorite;
+  favoriteVector: (name: string) => Vector | undefined;
+  titleVector: (id: string) => Vector | undefined;
+}
+const REGISTERED: Knowledge = { favorite: findFavorite, favoriteVector, titleVector: (id) => titleEmbedding(id)?.vector };
+
 interface Connection {
   favorite: string;
   sharedThemes: number;
@@ -108,11 +119,11 @@ interface Connection {
   similarity?: number;
 }
 
-function connectionsOf(title: AnimeTitle, card: MembershipCard): Connection[] {
-  const vector = titleEmbedding(title.id)?.vector;
+function connectionsOf(title: AnimeTitle, card: MembershipCard, knowledge = REGISTERED): Connection[] {
+  const vector = knowledge.titleVector(title.id);
   return card.favorites.map((name) => {
-    const favorite = findFavorite(name);
-    const other = favoriteVector(name);
+    const favorite = knowledge.favorite(name);
+    const other = knowledge.favoriteVector(name);
     return {
       favorite: favorite?.title ?? name,
       sharedThemes: title.themes.filter((theme) => favorite?.themes.includes(theme)).length,
@@ -130,8 +141,8 @@ function isConnected({ sharedThemes, similarity }: Connection): boolean {
 const strengthOf = ({ sharedThemes, similarity = 0 }: Connection) => sharedThemes + similarity * STORY_WEIGHT;
 
 /** The favorites a title has something real in common with, closest first. */
-export function connectedFavorites(title: AnimeTitle, card: MembershipCard): string[] {
-  return connectionsOf(title, card)
+export function connectedFavorites(title: AnimeTitle, card: MembershipCard, knowledge?: Knowledge): string[] {
+  return connectionsOf(title, card, knowledge)
     .filter(isConnected)
     .sort((a, b) => strengthOf(b) - strengthOf(a))
     .map(({ favorite }) => favorite);

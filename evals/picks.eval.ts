@@ -1,3 +1,4 @@
+import { Redis } from "@upstash/redis";
 import { NextRequest } from "next/server";
 import { expect, it, vi } from "vitest";
 import { POST } from "@/app/api/recommendations/route";
@@ -7,10 +8,10 @@ import { fetchPicks } from "@/lib/recommendations/client";
 import { applyUnderstood, recognizedOnly } from "@/lib/recommendations/favorites";
 import { percentile } from "@/lib/server/aiReport";
 import { describeFavorites, resolveFavorites } from "@/lib/server/favorites";
+import { basisOf, saveSearch } from "@/lib/server/searches";
 import { embedFavorites, embedTitles } from "@/lib/server/storySearch";
 import type { RequestEvent } from "@/lib/server/telemetry";
-import { EMPTY_TASTE } from "@/lib/taste/taste";
-import { registerVectors } from "@/lib/taste/vectors";
+import { registerVectors, type PackedVector } from "@/lib/taste/vectors";
 import { EVAL_CARDS, type EvalCard } from "./cards";
 import { mapSome, RESULTS_FILE, saveJson } from "./files";
 import { judge, JUDGE_MODEL, type PickSet } from "./judge";
@@ -48,9 +49,13 @@ type Prepared = Awaited<ReturnType<typeof prepare>>;
 
 const complete = (ids: ReadonlyArray<string | undefined>): PickSet => ids.flatMap((id) => id ?? []);
 
-async function pickWithAi({ name, card, wall }: Prepared) {
-  const reply = await fetchPicks(card, EMPTY_TASTE, wall);
-  if (reply.status !== "answered") throw new Error(`No picks for "${name}"`);
+/** Undefined when the answer can't be used. The store falls back to matching then, so the eval does too. */
+async function pickWithAi({ card, wall, stories, vectors }: Prepared, titles: Record<string, PackedVector>) {
+  const search = basisOf({
+    card, named: { liked: [], disliked: [] }, titles: wall.map(getTitle), descriptions: stories, vectors: { titles, favorites: vectors },
+  });
+  const reply = await fetchPicks(await saveSearch(search, new Redis({ url: "", token: "" })), wall);
+  if (reply.status !== "answered") return undefined;
   const { safeBet, wildCard, hiddenGem } = reply.answer;
   return [safeBet, wildCard, hiddenGem];
 }
@@ -90,10 +95,10 @@ it("compares ways of picking", async () => {
   const withThemes = cards.map(({ wall, card }) => complete(choosePicks(wall, card)));
   registerVectors({ titles, favorites: Object.assign({}, ...cards.map(({ vectors }) => vectors)) });
   const withEmbeddings = cards.map(({ wall, card }) => complete(choosePicks(wall, card)));
-  const aiPicks = await mapSome(cards, CARDS_AT_ONCE, pickWithAi);
+  const aiPicks = await mapSome(cards, CARDS_AT_ONCE, (card) => pickWithAi(card, titles));
 
   const picksBy: Record<Method, PickSet[]> = {
-    themes: withThemes, embeddings: withEmbeddings, ai: aiPicks.map((picks) => picks.map(({ candidateId }) => candidateId)),
+    themes: withThemes, embeddings: withEmbeddings, ai: aiPicks.map((picks, index) => picks?.map(({ candidateId }) => candidateId) ?? withEmbeddings[index]),
   };
 
   const matchups = [["ai", "themes"], ["ai", "embeddings"], ["embeddings", "themes"]] as const;
@@ -121,7 +126,7 @@ it("compares ways of picking", async () => {
 
   const measured = Object.fromEntries(METHODS.map((method) =>
     [method, measure(cards.map(({ card }, index) => ({ card, picks: picksBy[method][index] })))]));
-  const reasons = aiPicks.flatMap((picks, index) => picks.map((pick) => ({ ...pick, card: cards[index].card })));
+  const reasons = aiPicks.flatMap((picks, index) => (picks ?? []).map((pick) => ({ ...pick, card: cards[index].card })));
   const events = (globalThis as unknown as { evalEvents: RequestEvent[] }).evalEvents;
   const costOf = (endpoint: string) => events.filter((event) => event.endpoint === endpoint)
     .flatMap(({ calls }) => calls).reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
@@ -142,6 +147,7 @@ it("compares ways of picking", async () => {
     const links = connectedFavorites(getTitle(candidateId), card);
     return links.length > 0 && !links.includes(favorite);
   }).length;
+  console.log(`The AI gave no usable answer for ${aiPicks.filter((picks) => !picks).length} of ${cards.length} cards, so matching picked those.`);
   console.log(`AI reasons: ${tooLong} of ${reasons.length} are over ${MAX_REASON_WORDS} words, and ${unlinked} name a favorite the title has no clear link to.`);
   console.log(`AI picks took ${(percentile(events.filter(({ endpoint }) => endpoint === "picks").map(({ ms }) => ms), 0.5) / 1000).toFixed(1)}s (median). `
     + `Picking cost $${costOf("picks").toFixed(3)} and judging $${costOf("judge").toFixed(3)}.\n`);
@@ -151,7 +157,7 @@ it("compares ways of picking", async () => {
     cards: cards.map(({ name, card }, index) => ({
       name, card,
       picks: Object.fromEntries(METHODS.map((method) => [method, picksBy[method][index]])),
-      reasons: aiPicks[index],
+      reasons: aiPicks[index] ?? [],
     })),
     judged: judged.map(({ index, ...rest }) => ({ name: cards[index].name, ...rest })),
     titles: Object.fromEntries([...new Set(METHODS.flatMap((method) => picksBy[method].flat()))].map(getTitle)

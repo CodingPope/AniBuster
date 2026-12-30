@@ -29,8 +29,8 @@ const MAX_STOCKED = 400;
 export const CandidatesRequestSchema = CardSchema.extend({
   /** What they chose and turned down before. */
   taste: z.array(TasteEntrySchema).max(MAX_TASTE_ENTRIES).default([]),
-  /** Titles that have already been on the wall, when it needs more. */
-  stocked: z.array(z.object({ anilistId: z.int(), title: z.string().max(500) })).max(MAX_STOCKED).default([]),
+  /** AniList ids of titles that have already been on the wall, when it needs more. */
+  stocked: z.array(z.int()).max(MAX_STOCKED).default([]),
 });
 export type CandidatesRequest = z.infer<typeof CandidatesRequestSchema>;
 
@@ -90,6 +90,8 @@ export const AnimeTitleSchema: z.ZodType<AnimeTitle> = z.object({
 });
 
 export const CandidatesSchema = z.object({
+  /** Send it back to get picks. Null when there is nothing to base them on. */
+  searchId: z.uuid().nullable(),
   /** Best match first. */
   ids: z.array(z.string()),
   /** Only titles that aren't in the sample catalog the browser already has. */
@@ -106,29 +108,32 @@ export type Candidates = z.infer<typeof CandidatesSchema>;
 
 // ----- Step 2: three picks from the wall -----
 
+/** The browser only says which search and which titles. Everything else about them comes from what the server saved. */
 export const PicksRequestSchema = z.object({
-  favorites: z.array(EntrySchema).min(1).max(MAX_FAVORITES),
-  experience: CardSchema.shape.experience,
-  moods: CardSchema.shape.moods,
-  liked: z.array(z.string().max(200)).max(20).default([]),
-  disliked: z.array(z.string().max(200)).max(20).default([]),
-  candidates: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(100),
-        title: z.string().min(1).max(200),
-        themes: z.array(z.enum(THEMES)).max(10),
-        fame: FameSchema,
-        summary: z.string().max(600),
-        /** Favorites it has something real in common with, closest first. */
-        connectsTo: z.array(EntrySchema).max(MAX_FAVORITES).default([]),
-      }),
-    )
-    .min(3)
-    .max(30)
-    .refine((candidates) => new Set(candidates.map(({ id }) => id)).size === candidates.length, "Ids must be unique."),
+  searchId: z.uuid(),
+  wallIds: z.array(z.string().min(1).max(100)).min(3).max(30)
+    .refine((ids) => new Set(ids).size === ids.length, "Ids must be unique."),
 });
 export type PicksRequest = z.infer<typeof PicksRequestSchema>;
+
+/** What the AI picks from. Made and kept by the server. */
+export const PicksBasisSchema = z.object({
+  favorites: z.array(z.string()).min(1),
+  experience: CardSchema.shape.experience,
+  moods: CardSchema.shape.moods,
+  liked: z.array(z.string()),
+  disliked: z.array(z.string()),
+  candidates: z.array(z.object({
+    id: z.string(),
+    title: z.string(),
+    themes: z.array(z.enum(THEMES)),
+    fame: FameSchema,
+    summary: z.string(),
+    /** Favorites it has something real in common with, closest first. */
+    connectsTo: z.array(z.string()),
+  })),
+});
+export type PicksBasis = z.infer<typeof PicksBasisSchema>;
 
 function picksSchema({ id, wildId, gemId, favorite }: Record<"id" | "wildId" | "gemId" | "favorite", z.ZodType<string>>) {
   const reason = z.string().trim().min(1);
@@ -147,7 +152,7 @@ export const PicksSchema = picksSchema({ id: z.string(), wildId: z.string(), gem
 export type Picks = z.infer<typeof PicksSchema>;
 
 /** The least famous titles on the wall. At least three, so the other picks can't use them all up. */
-function gemsIn(candidates: PicksRequest["candidates"]) {
+function gemsIn(candidates: PicksBasis["candidates"]) {
   const lesserKnown = candidates.filter(({ fame }) => fame === 3);
   if (lesserKnown.length >= 3) return lesserKnown;
   const notFamous = candidates.filter(({ fame }) => fame >= 2);
@@ -155,14 +160,14 @@ function gemsIn(candidates: PicksRequest["candidates"]) {
 }
 
 /** Titles with a real link to a favorite. A surprise that connects to nothing is only a random title. */
-function connectedIn(candidates: PicksRequest["candidates"]) {
+function connectedIn(candidates: PicksBasis["candidates"]) {
   const connected = candidates.filter(({ connectsTo }) => connectsTo.length);
   return connected.length >= 3 ? connected : candidates;
 }
 
 /** Only allows ids and favorites from the request, so the model can't make any up or call a hit a hidden gem. */
-export function picksSchemaFor({ candidates, favorites }: PicksRequest) {
-  const idsOf = (titles: PicksRequest["candidates"]) => z.enum(titles.map(({ id }) => id));
+export function picksSchemaFor({ candidates, favorites }: PicksBasis) {
+  const idsOf = (titles: PicksBasis["candidates"]) => z.enum(titles.map(({ id }) => id));
   return picksSchema({
     id: idsOf(candidates), wildId: idsOf(connectedIn(candidates)), gemId: idsOf(gemsIn(candidates)), favorite: z.enum(favorites),
   });

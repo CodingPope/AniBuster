@@ -9,8 +9,10 @@ import { CandidatesRequestSchema, CandidatesSchema, suggestionsSchemaFor } from 
 import { aiEndpoint } from "@/lib/server/aiEndpoint";
 import { describeFavorites, resolveFavorites, type FavoriteStory } from "@/lib/server/favorites";
 import { askModel } from "@/lib/server/openai";
+import { basisOf, saveSearch } from "@/lib/server/searches";
 import { embedFavorites, embedTitles, findStoriesLike } from "@/lib/server/storySearch";
 import { recordFallback } from "@/lib/server/telemetry";
+import { officialNames, rememberNames } from "@/lib/server/titleNames";
 import { isSettled, namedChoices, type Taste } from "@/lib/taste/taste";
 import { storyMatch, unpack, type PackedVector, type Vector } from "@/lib/taste/vectors";
 
@@ -103,14 +105,20 @@ export const POST = aiEndpoint({
     const { card: corrected, unrecognized } = applyUnderstood(card, resolved);
     const basis = recognizedOnly(corrected, unrecognized);
     const settled = taste.filter((entry) => isSettled(entry, taste));
-    const skipIds = new Set([...stocked, ...settled].map(({ anilistId }) => anilistId));
+    const skipIds = new Set([...stocked, ...settled.map(({ anilistId }) => anilistId)]);
+    // Prompts get our own names for these titles, not the ones the browser sent.
+    const names = await officialNames([...new Set([...stocked, ...taste.map(({ anilistId }) => anilistId)])], redis);
+    const named = namedChoices(taste.flatMap((entry) => {
+      const title = names.get(entry.anilistId);
+      return title ? [{ ...entry, title }] : [];
+    }));
 
     const { min, max } = LENGTHS[card.time];
     const [{ suggestions }, stories] = await Promise.all([
       askModel({
         name: "anime_suggestions",
         instructions: instructionsFor(card.time),
-        data: { ...basis, ...namedChoices(taste), exclude: [...stocked, ...settled].map(({ title }) => title) },
+        data: { ...basis, ...named, exclude: [...skipIds].flatMap((id) => names.get(id) ?? []) },
         answer: suggestionsSchemaFor(min, max),
       }),
       readStories(basis, taste, skipIds),
@@ -123,6 +131,7 @@ export const POST = aiEndpoint({
     const { suggested, nearby, isComplete } = await lookUpTitles(suggestions, stories.nearbyIds, redis);
     const fromAi = suggested.filter(canStock);
     const titles = [...fromAi, ...nearby.filter(canStock)];
+    await rememberNames(titles, redis);
 
     // The browser tops up the wall with sample titles, so it needs to be able to compare those too.
     const samples = buildPool(corrected, taste).map(getTitle).filter((title) => !titles.includes(title));
@@ -130,6 +139,18 @@ export const POST = aiEndpoint({
     const ranked = stories.vectors && titleVectors
       ? mergeRankings(titles, fromAi.length, titleVectors, Object.values(stories.vectors).map(unpack))
       : titles;
+
+    const vectors = stories.vectors && titleVectors && { titles: titleVectors, favorites: stories.vectors };
+    let searchId: string | null = null;
+    if (basis.favorites.length) {
+      try {
+        const wallTitles = [...ranked, ...samples];
+        searchId = await saveSearch(basisOf({ card: basis, named, titles: wallTitles, descriptions: stories.descriptions, vectors }), redis);
+      } catch (error) {
+        console.warn("Picks will come from theme matching:", error);
+        recordFallback("search_not_saved");
+      }
+    }
 
     const themesOf = new Map(stories.descriptions.map(({ name, themes }) => [name, [...themes]]));
     const readings = new Map(resolved.map((favorite) => [favorite.typed, favorite]));
@@ -140,12 +161,13 @@ export const POST = aiEndpoint({
     });
     return {
       result: {
+        searchId,
         ids: ranked.map(({ id }) => id),
         newTitles: ranked.filter(({ listing }) => listing),
         understood,
         vectors: { titles: titleVectors ?? {}, favorites: stories.vectors ?? {} },
       },
-      canCache: isComplete && isResolved && Boolean(titleVectors),
+      canCache: isComplete && isResolved && Boolean(titleVectors) && (searchId !== null || !basis.favorites.length),
     };
   },
 });

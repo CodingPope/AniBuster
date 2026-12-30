@@ -46,6 +46,11 @@ function loadIndex(): Promise<StoryIndex> {
   return index;
 }
 
+/** The AniList id and name of everything in the index. */
+export async function indexedTitles(): Promise<Array<[number, string]>> {
+  return (await loadIndex()).stories.map(({ anilistId, title }) => [anilistId, title]);
+}
+
 /** Subtracts what all texts of a kind have in common, which would otherwise make some titles look like everything. */
 async function embedStories(kind: keyof StoryIndex["averages"], texts: readonly string[]): Promise<PackedVector[]> {
   const [{ averages }, embeddings] = await Promise.all([loadIndex(), embed(texts)]);

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CandidatesRequestSchema, PicksRequestSchema } from "@/lib/recommendations/schema";
 
+const SEARCH_ID = "7f0c3b52-3b0e-4c5e-9d57-0c1f6f1f7a10";
 const FAVORITES = ["Breaking Bad", "Severance", "Dark"];
 
 async function addFavorites(page: Page, favorites = FAVORITES) {
@@ -129,10 +130,11 @@ test.describe("AI picks", () => {
 
   test("shows the AI's picks and reasons, chosen from the wall", async ({ page }) => {
     await page.route("/api/candidates", (route) =>
-      route.fulfill({ json: { ids: ["anilist-1", "monster", "death-note"], newTitles: [NEW_TITLE], understood: [] } }));
+      route.fulfill({ json: { searchId: SEARCH_ID, ids: ["anilist-1", "monster", "death-note"], newTitles: [NEW_TITLE], understood: [] } }));
     await page.route("/api/recommendations", (route) => {
-      const { candidates } = PicksRequestSchema.parse(route.request().postDataJSON());
-      expect(candidates.slice(0, 3).map(({ id }) => id)).toEqual(["anilist-1", "monster", "death-note"]);
+      const { searchId, wallIds } = PicksRequestSchema.parse(route.request().postDataJSON());
+      expect(searchId).toBe(SEARCH_ID);
+      expect(wallIds.slice(0, 3)).toEqual(["anilist-1", "monster", "death-note"]);
       const pick = (candidateId: string) => ({ candidateId, favorite: "Severance", reason: "Same quiet dread." });
       return route.fulfill({
         json: { safeBet: pick("death-note"), wildCard: pick("monster"), hiddenGem: pick("anilist-1") },
@@ -167,7 +169,7 @@ test.describe("AI picks", () => {
     await page.route("/api/candidates", (route) =>
       route.fulfill({
         json: {
-          ids: ["anilist-1", "monster", "death-note"],
+          searchId: SEARCH_ID, ids: ["anilist-1", "monster", "death-note"],
           newTitles: [{ ...NEW_TITLE, listing: { ...NEW_TITLE.listing, streaming: [] } }],
           understood: [],
         },
@@ -189,7 +191,7 @@ test.describe("AI picks", () => {
     await page.route("/api/candidates", (route) =>
       route.fulfill({
         json: {
-          ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
+          searchId: SEARCH_ID, ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
           understood: [
             { typed: "braking bad", title: "Breaking Bad", themes: ["Crime"] },
             { typed: "asdfgh", title: null, themes: [] },
@@ -209,7 +211,7 @@ test.describe("AI picks", () => {
     await page.route("/api/candidates", (route) =>
       route.fulfill({
         json: {
-          ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
+          searchId: null, ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
           understood: favorites.map((typed) => ({ typed, title: null, themes: [] })),
         },
       }));
@@ -223,7 +225,7 @@ test.describe("AI picks", () => {
 
   test("credits the AI for the wall when only its picks fail", async ({ page }) => {
     await page.route("/api/candidates", (route) =>
-      route.fulfill({ json: { ids: ["monster", "death-note", "odd-taxi"], newTitles: [], understood: [] } }));
+      route.fulfill({ json: { searchId: SEARCH_ID, ids: ["monster", "death-note", "odd-taxi"], newTitles: [], understood: [] } }));
     await openStore(page);
     await expect(pickCases(page)).toHaveCount(3);
     await pickCases(page).first().click();
@@ -319,7 +321,7 @@ test("leaving during a swap brings back the picks from before it", async ({ page
 test("restocking changes the wall and keeps the picks", async ({ page }) => {
   // The sample titles for one length only just fill the desktop wall, so the AI has to bring more.
   const ids = ["monster", "haikyu", "one-piece", "attack-on-titan", "fruits-basket", "demon-slayer"];
-  await page.route("/api/candidates", (route) => route.fulfill({ json: { ids, newTitles: [], understood: [] } }));
+  await page.route("/api/candidates", (route) => route.fulfill({ json: { searchId: SEARCH_ID, ids, newTitles: [], understood: [] } }));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openStore(page);
   const picks = await pickNames(page);
@@ -347,7 +349,7 @@ test.describe("when the wall runs out", () => {
     await page.route("/api/candidates", (route) => {
       const { stocked } = CandidatesRequestSchema.parse(route.request().postDataJSON());
       stockedCounts.push(stocked.length);
-      return route.fulfill({ json: stocked.length ? { ids: [MORE.id], newTitles: [MORE], understood: [] } : {} });
+      return route.fulfill({ json: stocked.length ? { searchId: SEARCH_ID, ids: [MORE.id], newTitles: [MORE], understood: [] } : {} });
     });
     await openStore(page);
     const picks = await pickNames(page);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CARD } from "@/lib/card/card";
 import { TITLES } from "@/lib/catalog";
-import { AnimeTitleSchema, CandidatesRequestSchema, picksSchemaFor, PicksRequestSchema, CardSchema, type PicksRequest } from "./schema";
+import { AnimeTitleSchema, CandidatesRequestSchema, picksSchemaFor, PicksRequestSchema, CardSchema, type PicksBasis } from "./schema";
 
 const favorites = ["Breaking Bad", "Severance", "Dark"];
-const request: PicksRequest = {
+const basis: PicksBasis = {
   favorites,
   experience: "few",
   moods: [],
@@ -13,7 +13,7 @@ const request: PicksRequest = {
   candidates: ["a", "b", "c", "d"].map((id) => ({ id, title: id, themes: ["Dark"], fame: 1, summary: "", connectsTo: [] })),
 };
 const pick = (candidateId: string, favorite = "Dark") => ({ candidateId, favorite, reason: "Same slow dread." });
-const isValid = (picks: unknown) => picksSchemaFor(request).safeParse(picks).success;
+const isValid = (picks: unknown) => picksSchemaFor(basis).safeParse(picks).success;
 
 describe("picks", () => {
   it("must be three different candidates tied to real favorites", () => {
@@ -25,24 +25,24 @@ describe("picks", () => {
   });
 
   it("must include a hidden gem that isn't famous, when the wall has enough of them", () => {
-    const candidates = request.candidates.map((candidate): PicksRequest["candidates"][number] =>
+    const candidates = basis.candidates.map((candidate): PicksBasis["candidates"][number] =>
       ({ ...candidate, fame: candidate.id === "a" ? 1 : 3 }));
-    const schema = picksSchemaFor({ ...request, candidates });
+    const schema = picksSchemaFor({ ...basis, candidates });
     expect(schema.safeParse({ safeBet: pick("b"), wildCard: pick("c"), hiddenGem: pick("a") }).success).toBe(false);
     expect(schema.safeParse({ safeBet: pick("a"), wildCard: pick("c"), hiddenGem: pick("b") }).success).toBe(true);
   });
 
   it("must include a wild card with a link to a favorite, when the wall has enough of them", () => {
-    const candidates = request.candidates.map((candidate) => ({ ...candidate, connectsTo: candidate.id === "a" ? [] : ["Dark"] }));
-    const schema = picksSchemaFor({ ...request, candidates });
+    const candidates = basis.candidates.map((candidate) => ({ ...candidate, connectsTo: candidate.id === "a" ? [] : ["Dark"] }));
+    const schema = picksSchemaFor({ ...basis, candidates });
     expect(schema.safeParse({ safeBet: pick("b"), wildCard: pick("a"), hiddenGem: pick("c") }).success).toBe(false);
     expect(schema.safeParse({ safeBet: pick("a"), wildCard: pick("b"), hiddenGem: pick("c") }).success).toBe(true);
   });
 
-  it("can't be requested from repeated candidates", () => {
-    const [first] = request.candidates;
-    expect(PicksRequestSchema.safeParse(request).success).toBe(true);
-    expect(PicksRequestSchema.safeParse({ ...request, candidates: [first, first, first] }).success).toBe(false);
+  it("can't be requested from repeated titles, and drop anything else the browser says about them", () => {
+    const request = { searchId: "7f0c3b52-3b0e-4c5e-9d57-0c1f6f1f7a10", wallIds: ["a", "b", "c"] };
+    expect(PicksRequestSchema.parse({ ...request, candidates: basis.candidates })).toEqual(request);
+    expect(PicksRequestSchema.safeParse({ ...request, wallIds: ["a", "a", "a"] }).success).toBe(false);
   });
 });
 

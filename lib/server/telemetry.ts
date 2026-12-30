@@ -12,13 +12,13 @@ import { costOf, type Usage } from "./prices";
 
 /**
  * "answered" and "cached" gave the browser an answer. After any other outcome the store falls back to theme matching.
- * "limited" is a visitor over their limit.
+ * "limited" is a visitor over their limit, and "rejected" a request that asked for something we don't have.
  */
-export type Outcome = "answered" | "cached" | "limited" | "failed";
+export type Outcome = "answered" | "cached" | "limited" | "rejected" | "failed";
 
 /** Parts of an answer that can fail while the rest still works. */
 export type Fallback =
-  | "favorites_as_typed" | "no_story_search" | "no_title_vectors" | "anilist_search" | "anilist_details" | "anilist_budget";
+  | "favorites_as_typed" | "no_story_search" | "no_title_vectors" | "anilist_search" | "anilist_details" | "anilist_budget" | "search_not_saved";
 
 export interface ModelCall extends Usage {
   name: string;
