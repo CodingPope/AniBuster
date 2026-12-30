@@ -12,8 +12,9 @@ import {
   SLOTS, spineIndexes, stockCell, titleCellIndexes, turnSpineOut,
   type Pick, type SlotIndex, type SlotSelection, type StoreSession,
 } from "@/lib/store/session";
-import { planSwap, type SwapReason } from "@/lib/store/swapReasons";
-import { EMPTY_TASTE } from "@/lib/taste/taste";
+import { planSwap, verdictFor, type SwapReason } from "@/lib/store/swapReasons";
+import { remember, type Taste, type Verdict } from "@/lib/taste/taste";
+import { tasteStorage } from "@/lib/taste/tasteStorage";
 import { matchesMedia, pause, prefersReducedMotion, wait, WIDE_SCREEN } from "./media";
 import { useFlight } from "./useFlight";
 import { useFlow, type Step } from "./useFlow";
@@ -45,6 +46,10 @@ function scrollBehavior(): ScrollBehavior {
   return prefersReducedMotion() ? "auto" : "smooth";
 }
 
+function learn(titleId: string, verdict: Verdict) {
+  tasteStorage.set(remember(tasteStorage.get(), getTitle(titleId), verdict));
+}
+
 /** Scrolls only if the element isn't already comfortably in view. */
 async function bringIntoView(element: HTMLElement | null): Promise<void> {
   if (!element) return;
@@ -64,7 +69,7 @@ export function useVideoStore() {
   const sessionRef = useRef<StoreSession | null>(null);
   const { run: runFlow, cancel, isBusy } = useFlow();
   const beforeFlow = useRef<StoreSession | null>(null);
-  const cardWhenClosed = useRef<MembershipCard | null>(null);
+  const whenClosed = useRef<{ card: MembershipCard; taste: Taste } | null>(null);
   const { flight, flyerRef, fly } = useFlight();
 
   const storeRef = useRef<HTMLElement>(null);
@@ -103,14 +108,15 @@ export function useVideoStore() {
       setSession(beforeFlow.current);
     }
     cancel();
-    cardWhenClosed.current = cardStorage.get();
+    whenClosed.current = { card: cardStorage.get(), taste: tasteStorage.get() };
   }
 
   /** Reopens the store with the same picks. The wall follows the card if it was edited. */
   function resume() {
     const card = cardStorage.get();
-    const hasChanged = card !== cardWhenClosed.current;
-    if (hasChanged) commit(applyCard(current(), card));
+    const taste = tasteStorage.get();
+    const hasChanged = card !== whenClosed.current?.card || taste !== whenClosed.current.taste;
+    if (hasChanged) commit(applyCard(current(), card, taste));
     announce(hasChanged ? "Your picks are the same. The wall now follows your new card." : READY_MESSAGE);
     headingRef.current?.focus({ preventScroll: true });
   }
@@ -191,10 +197,11 @@ export function useVideoStore() {
 
   /** Opens with sample titles and theme matching only. */
   function openQuickly(card: MembershipCard) {
-    const opening = createSession(card, matchesMedia(WIDE_SCREEN));
+    const taste = tasteStorage.get();
+    const opening = createSession(card, matchesMedia(WIDE_SCREEN), buildPool(card, taste));
     if (opening.pool.length < MIN_TITLES) return commit({ ...opening, phase: "empty" });
     commit(titleCellIndexes(opening).reduce((next, index) => stockCell(next, index, false), opening));
-    const picks = choosePicks(coversOnWall(current()).map(({ titleId }) => titleId), card);
+    const picks = choosePicks(coversOnWall(current()).map(({ titleId }) => titleId), card, taste);
     for (const slot of SLOTS) {
       const titleId = picks[slot];
       if (titleId) commit(pullToShelf(current(), slot, { titleId, role: PICK_ROLES[slot], chosenBy: "matching", inFlight: false }));
@@ -205,18 +212,19 @@ export function useVideoStore() {
   function start({ quick = false, searchMs = SEARCH_MS }: StartOptions = {}): Promise<boolean> {
     return run(async (step) => {
       const typedCard = cardStorage.get();
+      const taste = tasteStorage.get();
       window.scrollTo(0, 0);
       if (quick) return openQuickly(typedCard);
 
       commit(createSession(typedCard, matchesMedia(WIDE_SCREEN), []));
       announce("Checking the back room for titles that fit your card.");
-      const suggestReply = await searchWall(step, fetchCandidates(typedCard, EMPTY_TASTE));
+      const suggestReply = await searchWall(step, fetchCandidates(typedCard, taste));
       const suggested = suggestReply.status === "answered" ? suggestReply.answer : undefined;
       const { card, unrecognized } = applyUnderstood(typedCard, suggested?.understood ?? []);
       cardStorage.set(card);
 
       // Sample titles that fit the card top up the wall and keep swaps going.
-      const pool = [...new Set([...(suggested?.ids ?? []), ...buildPool(card)])];
+      const pool = [...new Set([...(suggested?.ids ?? []), ...buildPool(card, taste)])];
       if (pool.length < MIN_TITLES) return commit({ ...current(), phase: "empty" });
       commit({ ...current(), pool, stockedBy: suggested?.ids.length ? "ai" : "samples", unrecognized });
 
@@ -224,7 +232,7 @@ export function useVideoStore() {
       const wallIds = pool.slice(0, titleCellIndexes(current()).length);
       const basis = recognizedOnly(card, unrecognized);
       const canAskAi = suggested && basis.favorites.length > 0;
-      const choosing = canAskAi ? fetchPicks(basis, EMPTY_TASTE, wallIds) : Promise.resolve(undefined);
+      const choosing = canAskAi ? fetchPicks(basis, taste, wallIds) : Promise.resolve(undefined);
       announce("Stocking the wall.");
       await stockWall(step);
       announce("Narrowing it down to three.");
@@ -239,7 +247,7 @@ export function useVideoStore() {
       }
       const picks = chosen
         ? [chosen.safeBet, chosen.wildCard, chosen.hiddenGem].map(({ candidateId }) => candidateId)
-        : choosePicks(wallIds, basis);
+        : choosePicks(wallIds, basis, taste);
       for (const slot of SLOTS) {
         const titleId = picks[slot];
         if (titleId) await flyToShelf(step, slot, { titleId, role: PICK_ROLES[slot], chosenBy: chosen ? "ai" : "matching" });
@@ -269,6 +277,11 @@ export function useVideoStore() {
         const card = cardStorage.get();
         cardStorage.set({ ...card, seen: addEntry(card.seen, rejected.title, MAX_SEEN) });
       }
+      const verdict = verdictFor(reason);
+      for (const slot of slots) {
+        const pick = current().picks[slot];
+        if (pick && verdict) learn(pick.titleId, verdict);
+      }
 
       const available = [...coversOnWall(current()).map(({ titleId }) => titleId), ...current().pool];
       const leavesSomething = available.some((id) => !clearing?.matches(getTitle(id)));
@@ -292,6 +305,7 @@ export function useVideoStore() {
         const covers = coversOnWall(current()).map(({ titleId }) => titleId);
         const titleId = chooseForRole(PICK_ROLES[slot], covers, {
           card: recognizedOnly(cardStorage.get(), current().unrecognized),
+          taste: tasteStorage.get(),
           others: current().picks.flatMap((pick) => pick?.titleId ?? []),
         });
         if (titleId) await flyToShelf(step, slot, { titleId, role: PICK_ROLES[slot], chosenBy: "matching" });
@@ -355,6 +369,7 @@ export function useVideoStore() {
       await step(bringIntoView(storeRef.current));
       await returnToWall(step, slot, "cover");
       await flyToShelf(step, slot, { titleId, role: "Your pull", chosenBy: "you" });
+      learn(titleId, "pulled");
       settle(`${getTitle(titleId).title} is on your shelf.`);
       checkPicks();
       pickRefs.current[slot]?.focus({ preventScroll: true });
@@ -364,7 +379,10 @@ export function useVideoStore() {
   /** Marks a pick as the one being watched and returns its title. */
   function lockIn(slot: SlotIndex): string | undefined {
     const titleId = current().picks[slot]?.titleId;
-    if (titleId) commit({ ...current(), lockedId: titleId });
+    if (titleId) {
+      commit({ ...current(), lockedId: titleId });
+      learn(titleId, "watching");
+    }
     return titleId;
   }
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PicksRequestSchema } from "@/lib/recommendations/schema";
+import { CandidatesRequestSchema, PicksRequestSchema } from "@/lib/recommendations/schema";
 
 const FAVORITES = ["Breaking Bad", "Severance", "Dark"];
 
@@ -328,6 +328,30 @@ test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {
   await page.getByRole("button", { name: /^Fresh pull/ }).click();
   await expect(covers.first()).not.toHaveAttribute("aria-label", firstCover ?? "");
   expect(await pickNames(page)).toEqual(picks);
+});
+
+test("remembers a no on the next visit until it's removed from the card", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openStore(page);
+  const title = ((await pickNames(page))[0] ?? "").replace(/^Safe bet: (.*)\. Open details\.$/, "$1");
+  await pickCases(page).first().click();
+  await page.getByRole("button", { name: "Swap it", exact: true }).click();
+  await page.getByRole("button", { name: "Not for me" }).click();
+  await expect(page.getByRole("main").getByText(/we won't suggest that again/)).toBeVisible();
+
+  await page.reload();
+  const request = page.waitForRequest("/api/candidates");
+  await page.getByRole("button", { name: "Find my three" }).click();
+  expect(CandidatesRequestSchema.parse((await request).postDataJSON()).taste).toMatchObject([{ title, verdict: "nope" }]);
+  await expect(pickCases(page)).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: new RegExp(`(^|: )${title}\\. `) })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Your card" }).click();
+  await page.getByText("More options").click();
+  const passedOn = page.getByRole("group", { name: "You passed on" });
+  await page.screenshot({ path: test.info().outputPath("passed-on.png"), fullPage: true });
+  await passedOn.getByRole("button", { name: `Remove ${title}` }).click();
+  await expect(passedOn).toBeHidden();
 });
 
 test.describe("in the store", () => {

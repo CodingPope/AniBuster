@@ -69,6 +69,20 @@ The index doesn't come from AniList. [Wikidata](https://www.wikidata.org) (CC0) 
 
 The browser gets a small vector for each title on its wall, so swaps can use them too. If embeddings fail, everything falls back to themes.
 
+### Learning from choices
+
+| Choice | What it does |
+| --- | --- |
+| Watch this | Finds more like it. The title isn't offered again. |
+| Pulled off the wall | Finds more like it. |
+| Not for me | Finds less like it. The title isn't offered again. |
+| Too dark | Finds fewer dark and horror titles. |
+| Swapped without a reason | Counts slightly against its themes. |
+| Seen it | Adds the title to "Already seen" on the card. |
+| Too long | Changes nothing after this swap. |
+
+Choices are saved in the browser, next to the card, and sent with each search. They are listed under "More options" on the card, where they can be removed. How far they can move a theme is limited, so the favorites still lead.
+
 ## Favorites search
 
 The search box has about 7,900 movies, shows and anime from [Wikidata](https://www.wikidata.org) (CC0). It still finds a title when a word is off by a letter or two, or a space or hyphen is missing. A movie or show that shares its name with a different anime is labeled, such as "Monster (2003 movie)". When a movie and a show share a name, the lesser-known one is labeled. The list is a static file that loads when the box is first focused. Anything missing from it can still be typed in. TMDB isn't used because its API terms ban use with AI.
