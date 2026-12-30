@@ -98,6 +98,8 @@ Every request to an AI endpoint is recorded: how it ended, how long it took, whi
 
 `npm run ai:report` sums up the last seven days, or `npm run ai:report 30` for longer. Prices are typed by hand in `lib/server/prices.ts`, so update them when the model changes.
 
+Vercel Web Analytics counts visits and Speed Insights measures how fast pages load. Both are turned on in the Vercel project and only collect data from the deployed site.
+
 ## Evals
 
 Evals measure whether the picks are any good, which tests can't. They call the real AI, so they cost about 25 cents and only run when you ask.
