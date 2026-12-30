@@ -11,6 +11,7 @@ export interface Usage {
 /** Per million tokens. Requests over 272,000 input tokens cost more, but ours are far smaller. */
 const PRICES: Readonly<Record<string, { input: number; cached: number; output: number }>> = {
   "gpt-6-luna": { input: 0.1, cached: 0.01, output: 0.5 },
+  "gpt-6.1-terra": { input: 1, cached: 0.05, output: 5 }, // judges the evals
   "text-embedding-3-large": { input: 0.13, cached: 0.13, output: 0 },
 };
 const WEB_SEARCH = 10 / 1000;

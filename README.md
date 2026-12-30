@@ -24,6 +24,7 @@ Ani-Buster recommends three anime based on shows and movies you already love. It
   - `taste/`: what the store learns from someone's choices, and the vectors it compares stories with
   - `streaming/`: where a title streams in the US
   - `store/`: what's on the wall and the picks shelf
+- `evals/`: measures how good the picks are
 - `data/anime-index.json`: the anime the story search looks through
 - `scripts/build-anime-index.mjs`: makes that file
 - `public/data/favorites.json`: the movies and shows in the favorites search box
@@ -96,6 +97,18 @@ The search box has about 7,900 movies, shows and anime from [Wikidata](https://w
 Every request to an AI endpoint is recorded: how it ended, how long it took, which model calls it made with their tokens and estimated cost, and any part that had to be skipped. It is printed to the server log and kept in Redis for 30 days. What visitors type and their IP addresses are never recorded.
 
 `npm run ai:report` sums up the last seven days, or `npm run ai:report 30` for longer. Prices are typed by hand in `lib/server/prices.ts`, so update them when the model changes.
+
+## Evals
+
+Evals measure whether the picks are any good, which tests can't. They call the real AI, so they cost about 25 cents and only run when you ask.
+
+- `npm run eval` gives 30 made-up customers (`evals/cards.ts`) three sets of picks from the same wall: by themes alone, by themes with embeddings, and by the AI. A stronger model compares the sets without knowing who made them, once in each order. Code checks the rest, such as broken rules and long reasons.
+- `npm run eval:label` shows you pairs from the last run and saves which you prefer.
+- `npm run eval:judge` checks how often the judge agrees with you. Trust the scores only if it mostly does.
+
+Scores move by 10 points or more between runs, because the AI rarely picks the same three twice. Run it at least twice before believing a small change.
+
+The walls hold sample titles, so this measures the picking and not how well the store finds titles to stock.
 
 ## Checks
 
