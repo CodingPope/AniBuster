@@ -94,7 +94,7 @@ export function spineIndexes(session: StoreSession): number[] {
   );
 }
 
-/** The wall is running low, so Fresh pull should ask for attention. */
+/** The wall is running low, so the restock button should ask for attention. */
 export function isWallLow(session: StoreSession): boolean {
   return session.phase === "ready" && coversOnWall(session).length <= titleCellIndexes(session).length / 3;
 }

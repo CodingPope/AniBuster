@@ -321,7 +321,7 @@ export function useVideoStore() {
         else ranOut = true;
       }
 
-      if (ranOut) settle("That was the last one on the wall. Try Fresh pull for more.");
+      if (ranOut) settle("That was the last one on the wall. Restock it for more.");
       else settle(clearing && !leavesSomething ? clearing.fallbackMessage : message);
       checkPicks();
       pickRefs.current[slots[0]]?.focus({ preventScroll: true });
@@ -377,7 +377,7 @@ export function useVideoStore() {
       // What we already have goes up right away. Searching for more takes a few seconds.
       const hadSome = current().pool.length > 0;
       if (hadSome) {
-        announce("Restocking the wall. Your picks are staying put.");
+        announce("Restocking the wall. Your three picks are staying put.");
         await replaceCovers(step);
       }
       // Each search counts toward the daily limit, so a few empty spots can wait for the next pull.
@@ -393,7 +393,7 @@ export function useVideoStore() {
         if (hadSome) await restock(step, spineIndexes(current()));
         else await replaceCovers(step);
       }
-      announce("Fresh titles on the wall.");
+      announce("The wall has new titles.");
       freshPullRef.current?.focus({ preventScroll: true });
     });
   }

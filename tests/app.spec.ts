@@ -316,7 +316,7 @@ test("leaving during a swap brings back the picks from before it", async ({ page
   await expect(page.getByRole("main").getByText("Tap an anime to see what it's about.")).toBeVisible();
 });
 
-test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {
+test("restocking changes the wall and keeps the picks", async ({ page }) => {
   // The sample titles for one length only just fill the desktop wall, so the AI has to bring more.
   const ids = ["monster", "haikyu", "one-piece", "attack-on-titan", "fruits-basket", "demon-slayer"];
   await page.route("/api/candidates", (route) => route.fulfill({ json: { ids, newTitles: [], understood: [] } }));
@@ -325,7 +325,7 @@ test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {
   const picks = await pickNames(page);
   const covers = page.getByRole("button", { name: /Pull off the wall\.$/ });
   const firstCover = await covers.first().getAttribute("aria-label");
-  await page.getByRole("button", { name: /^Fresh pull/ }).click();
+  await page.getByRole("button", { name: /^Restock the wall/ }).click();
   await expect(covers.first()).not.toHaveAttribute("aria-label", firstCover ?? "");
   expect(await pickNames(page)).toEqual(picks);
 });
@@ -340,9 +340,9 @@ test.describe("when the wall runs out", () => {
     listing: { coverUrl: "https://s4.anilist.co/more.jpg", streaming: [], hasOtherStreaming: false },
   };
   const covers = (page: Page) => page.getByRole("button", { name: /Pull off the wall\.$/ });
-  const freshPull = (page: Page) => page.getByRole("button", { name: /^Fresh pull/ });
+  const freshPull = (page: Page) => page.getByRole("button", { name: /^Restock the wall/ });
 
-  test("fresh pull asks for titles that haven't been on it", async ({ page }) => {
+  test("restocking asks for titles that haven't been on it", async ({ page }) => {
     const stockedCounts: number[] = [];
     await page.route("/api/candidates", (route) => {
       const { stocked } = CandidatesRequestSchema.parse(route.request().postDataJSON());

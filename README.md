@@ -85,7 +85,7 @@ Choices are saved in the browser, next to the card, and sent with each search. T
 
 ### When the wall runs out
 
-Fresh pull puts up what is left first. If that leaves the wall more than half empty, or nothing was left, it searches again and leaves out everything already shown.
+"Restock the wall" puts up what is left first. If that leaves the wall more than half empty, or nothing was left, it searches again and leaves out everything already shown.
 
 ## Favorites search
 
