@@ -330,6 +330,47 @@ test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {
   expect(await pickNames(page)).toEqual(picks);
 });
 
+test.describe("when the wall runs out", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  const MORE = {
+    id: "anilist-2", anilistId: 2, title: "Found In The Back", year: 2020, isFilm: false, episodes: 24, minutesPerEpisode: 24,
+    status: "unknown", fame: 3, beginnerFriendly: false, dubbed: null, art: "moon", themes: ["Dark"], warnings: [],
+    blurb: "A show from the back room.", staffLine: "AniList lists it under dark.",
+    listing: { coverUrl: "https://s4.anilist.co/more.jpg", streaming: [], hasOtherStreaming: false },
+  };
+  const covers = (page: Page) => page.getByRole("button", { name: /Pull off the wall\.$/ });
+  const freshPull = (page: Page) => page.getByRole("button", { name: /^Fresh pull/ });
+
+  test("fresh pull asks for titles that haven't been on it", async ({ page }) => {
+    const stockedCounts: number[] = [];
+    await page.route("/api/candidates", (route) => {
+      const { stocked } = CandidatesRequestSchema.parse(route.request().postDataJSON());
+      stockedCounts.push(stocked.length);
+      return route.fulfill({ json: stocked.length ? { ids: [MORE.id], newTitles: [MORE], understood: [] } : {} });
+    });
+    await openStore(page);
+    const picks = await pickNames(page);
+    // A phone's wall is smaller, so the samples can last for one more pull.
+    await expect(async () => {
+      await freshPull(page).click();
+      await expect(page.getByRole("button", { name: "Found In The Back. Pull off the wall." })).toBeVisible({ timeout: 3000 });
+    }).toPass();
+    expect(stockedCounts[0]).toBe(0);
+    expect(stockedCounts.at(-1)).toBeGreaterThan(10);
+    expect(await pickNames(page)).toEqual(picks);
+  });
+
+  test("keeps the wall and says why when no more can be found", async ({ page }) => {
+    await openStore(page);
+    await expect(async () => {
+      await freshPull(page).click();
+      await expect(page.getByRole("main").getByText(/We couldn't reach the AI for more titles/)).toBeVisible({ timeout: 3000 });
+    }).toPass();
+    expect(await covers(page).count()).toBeGreaterThan(0);
+  });
+});
+
 test("remembers a no on the next visit until it's removed from the card", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openStore(page);

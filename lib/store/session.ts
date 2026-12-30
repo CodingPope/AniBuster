@@ -170,6 +170,12 @@ export function relayout(session: StoreSession, isWide: boolean): StoreSession {
   return { ...session, cells, pool: queue, stocked: addStocked(session.stocked, placed) };
 }
 
+/** Adds titles that haven't been on the wall yet to the end of the pool. */
+export function addToPool(session: StoreSession, ids: readonly string[]): StoreSession {
+  const pool = [...new Set([...session.pool, ...ids])].filter((id) => !session.stocked.includes(id));
+  return { ...session, pool };
+}
+
 /** Brings the wall in line with a card or taste that changed. The picks stay, because someone may still want them. */
 export function applyCard(session: StoreSession, card: MembershipCard, taste: Taste = EMPTY_TASTE): StoreSession {
   const fits = (id: string) => canOffer(getTitle(id), card, taste);

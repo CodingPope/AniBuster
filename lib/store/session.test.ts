@@ -3,7 +3,7 @@ import { EMPTY_CARD, type MembershipCard } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
 import { howPicked, receiptText } from "./receipt";
 import {
-  applyCard, coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
+  addToPool, applyCard, coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
   setPick, stockCell, titleCellIndexes, turnSpineOut, type Pick, type StoreSession,
 } from "./session";
 import { fitsCard } from "@/lib/matching/matching";
@@ -80,6 +80,13 @@ describe("verdictFor", () => {
   it("only learns from reasons that say something about taste", () => {
     expect([undefined, "nope", "dark", "long", "seen"].map((reason) => verdictFor(reason as Parameters<typeof verdictFor>[0])))
       .toEqual(["swapped", "nope", "dark", undefined, undefined]);
+  });
+});
+
+describe("addToPool", () => {
+  it("adds only titles that are new to the store", () => {
+    const session = { ...stockedSession(), pool: ["monster"] };
+    expect(addToPool(session, ["monster", session.stocked[0], "one-piece"]).pool).toEqual(["monster", "one-piece"]);
   });
 });
 

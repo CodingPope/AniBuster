@@ -55,7 +55,7 @@ If the AI can't be reached, the store uses the sample titles and theme matching,
 
 All three endpoints check their input and the AI's answer with Zod, limit requests per visitor (10 a minute, or 20 for streaming), and reuse answers from Upstash Redis (for an hour, or three days for streaming). `OPENAI_MODEL` defaults to `gpt-6-luna`.
 
-Each visitor gets 10 AI searches a day, and 50 streaming checks to go with them. One search is one submitted card. Answers that come from Redis don't count. After that the store uses theme matching and says when more searches are available, which is midnight UTC. Visitors are told apart by IP address, so people on the same network share a limit. The numbers are in `lib/dailyLimit.ts`.
+Each visitor gets 10 AI searches a day, and 50 streaming checks to go with them. One search is one submitted card. Answers that come from Redis don't count. Restocking a wall that ran out counts as one too. After that the store uses theme matching and says when more searches are available, which is midnight UTC. Visitors are told apart by IP address, so people on the same network share a limit. The numbers are in `lib/dailyLimit.ts`.
 
 AniList allows about 30 requests a minute for the whole server and counts every search. Redis remembers which id goes with each title for 30 days, so only titles nobody has been suggested before need a search. One visitor can use at most 12, and when few requests are left in the minute, the wall uses titles we already know.
 
@@ -82,6 +82,10 @@ The browser gets a small vector for each title on its wall, so swaps can use the
 | Too long | Changes nothing after this swap. |
 
 Choices are saved in the browser, next to the card, and sent with each search. They are listed under "More options" on the card, where they can be removed. How far they can move a theme is limited, so the favorites still lead.
+
+### When the wall runs out
+
+Fresh pull puts up what is left first. If that leaves the wall more than half empty, or nothing was left, it searches again and leaves out everything already shown.
 
 ## Favorites search
 

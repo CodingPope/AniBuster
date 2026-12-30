@@ -5,10 +5,12 @@ import { cardStorage } from "@/lib/card/cardStorage";
 import { getTitle } from "@/lib/catalog";
 import { dailyLimitMessage } from "@/lib/dailyLimit";
 import { buildPool, chooseForRole, choosePicks, PICK_ROLES } from "@/lib/matching/matching";
+import type { Reply } from "@/lib/postJson";
 import { fetchCandidates, fetchPicks } from "@/lib/recommendations/client";
 import { applyUnderstood, recognizedOnly } from "@/lib/recommendations/favorites";
+import type { Candidates } from "@/lib/recommendations/schema";
 import {
-  applyCard, coversOnWall, createSession, findReturnCell, MIN_TITLES, pullToShelf, relayout, setCell, setPick,
+  addToPool, applyCard, coversOnWall, createSession, findReturnCell, MIN_TITLES, pullToShelf, relayout, setCell, setPick,
   SLOTS, spineIndexes, stockCell, titleCellIndexes, turnSpineOut,
   type Pick, type SlotIndex, type SlotSelection, type StoreSession,
 } from "@/lib/store/session";
@@ -35,6 +37,7 @@ interface StartOptions {
 
 const SEARCH_MS = 900;
 const READY_MESSAGE = "Tap an anime to see what it's about.";
+const NOTHING_LEFT = "That's every title that fits your card. Change your card for more.";
 const NUDGE = [
   { transform: "none" },
   { transform: "translateY(-11px) scale(1.07) rotate(-2deg)", offset: 0.4 },
@@ -48,6 +51,12 @@ function scrollBehavior(): ScrollBehavior {
 
 function learn(titleId: string, verdict: Verdict) {
   tasteStorage.set(remember(tasteStorage.get(), getTitle(titleId), verdict));
+}
+
+/** Why a search for more titles came back with none. */
+function whyNoneArrived(reply: Reply<Candidates>): string {
+  if (reply.status === "limited") return dailyLimitMessage(reply.resetsAt, "");
+  return reply.status === "failed" ? "We couldn't reach the AI for more titles. Try again in a minute." : NOTHING_LEFT;
 }
 
 /** Scrolls only if the element isn't already comfortably in view. */
@@ -312,7 +321,7 @@ export function useVideoStore() {
         else ranOut = true;
       }
 
-      if (ranOut) settle("That's every title that fits your card. Change your card for more.");
+      if (ranOut) settle("That was the last one on the wall. Try Fresh pull for more.");
       else settle(clearing && !leavesSomething ? clearing.fallbackMessage : message);
       checkPicks();
       pickRefs.current[slots[0]]?.focus({ preventScroll: true });
@@ -342,21 +351,48 @@ export function useVideoStore() {
     await step(pause(600));
   }
 
+  /** Turns every cover away, then shows as many new titles as the pool has. */
+  async function replaceCovers(step: Step) {
+    for (const { index, titleId } of coversOnWall(current())) {
+      commit(turnSpineOut(current(), index, titleId));
+      await step(pause(45));
+    }
+    await step(pause(350));
+    await restock(step, spineIndexes(current()));
+  }
+
+  /** Asks for titles that haven't been on the wall or in the pool. */
+  async function findMore(step: Step): Promise<Reply<Candidates>> {
+    const { stocked, pool } = current();
+    const reply = await searchWall(step, fetchCandidates(cardStorage.get(), tasteStorage.get(), [...stocked, ...pool]));
+    if (reply.status === "answered" && reply.answer.ids.length) {
+      commit({ ...addToPool(current(), reply.answer.ids), stockedBy: "ai" });
+    }
+    return reply;
+  }
+
   async function freshPull() {
     if (!isReady()) return;
-    if (!current().pool.length) {
-      announce("That's every title that fits your card. Change your card for more.");
-      await bringIntoView(storeRef.current);
-      return;
-    }
     await run(async (step) => {
-      announce("Restocking the wall. Your picks are staying put.");
-      for (const { index, titleId } of coversOnWall(current())) {
-        commit(turnSpineOut(current(), index, titleId));
-        await step(pause(45));
+      // What we already have goes up right away. Searching for more takes a few seconds.
+      const hadSome = current().pool.length > 0;
+      if (hadSome) {
+        announce("Restocking the wall. Your picks are staying put.");
+        await replaceCovers(step);
       }
-      await step(pause(350));
-      await restock(step, spineIndexes(current()));
+      // Each search counts toward the daily limit, so a few empty spots can wait for the next pull.
+      const isMostlyEmpty = coversOnWall(current()).length < titleCellIndexes(current()).length / 2;
+      if (!hadSome || isMostlyEmpty) {
+        announce("Checking the back room for more titles.");
+        const reply = await findMore(step);
+        if (!current().pool.length) {
+          announce(`${hadSome ? "Those were the last ones we had. " : ""}${whyNoneArrived(reply)}`);
+          await step(bringIntoView(storeRef.current));
+          return;
+        }
+        if (hadSome) await restock(step, spineIndexes(current()));
+        else await replaceCovers(step);
+      }
       announce("Fresh titles on the wall.");
       freshPullRef.current?.focus({ preventScroll: true });
     });
