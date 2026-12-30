@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PicksRequestSchema } from "@/lib/recommendations/schema";
+import { CandidatesRequestSchema, PicksRequestSchema } from "@/lib/recommendations/schema";
 
+const SEARCH_ID = "7f0c3b52-3b0e-4c5e-9d57-0c1f6f1f7a10";
 const FAVORITES = ["Breaking Bad", "Severance", "Dark"];
 
 async function addFavorites(page: Page, favorites = FAVORITES) {
@@ -129,10 +130,11 @@ test.describe("AI picks", () => {
 
   test("shows the AI's picks and reasons, chosen from the wall", async ({ page }) => {
     await page.route("/api/candidates", (route) =>
-      route.fulfill({ json: { ids: ["anilist-1", "monster", "death-note"], newTitles: [NEW_TITLE], understood: [] } }));
+      route.fulfill({ json: { searchId: SEARCH_ID, ids: ["anilist-1", "monster", "death-note"], newTitles: [NEW_TITLE], understood: [] } }));
     await page.route("/api/recommendations", (route) => {
-      const { candidates } = PicksRequestSchema.parse(route.request().postDataJSON());
-      expect(candidates.slice(0, 3).map(({ id }) => id)).toEqual(["anilist-1", "monster", "death-note"]);
+      const { searchId, wallIds } = PicksRequestSchema.parse(route.request().postDataJSON());
+      expect(searchId).toBe(SEARCH_ID);
+      expect(wallIds.slice(0, 3)).toEqual(["anilist-1", "monster", "death-note"]);
       const pick = (candidateId: string) => ({ candidateId, favorite: "Severance", reason: "Same quiet dread." });
       return route.fulfill({
         json: { safeBet: pick("death-note"), wildCard: pick("monster"), hiddenGem: pick("anilist-1") },
@@ -167,7 +169,7 @@ test.describe("AI picks", () => {
     await page.route("/api/candidates", (route) =>
       route.fulfill({
         json: {
-          ids: ["anilist-1", "monster", "death-note"],
+          searchId: SEARCH_ID, ids: ["anilist-1", "monster", "death-note"],
           newTitles: [{ ...NEW_TITLE, listing: { ...NEW_TITLE.listing, streaming: [] } }],
           understood: [],
         },
@@ -189,7 +191,7 @@ test.describe("AI picks", () => {
     await page.route("/api/candidates", (route) =>
       route.fulfill({
         json: {
-          ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
+          searchId: SEARCH_ID, ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
           understood: [
             { typed: "braking bad", title: "Breaking Bad", themes: ["Crime"] },
             { typed: "asdfgh", title: null, themes: [] },
@@ -209,7 +211,7 @@ test.describe("AI picks", () => {
     await page.route("/api/candidates", (route) =>
       route.fulfill({
         json: {
-          ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
+          searchId: null, ids: ["monster", "death-note", "odd-taxi"], newTitles: [],
           understood: favorites.map((typed) => ({ typed, title: null, themes: [] })),
         },
       }));
@@ -223,14 +225,14 @@ test.describe("AI picks", () => {
 
   test("credits the AI for the wall when only its picks fail", async ({ page }) => {
     await page.route("/api/candidates", (route) =>
-      route.fulfill({ json: { ids: ["monster", "death-note", "odd-taxi"], newTitles: [], understood: [] } }));
+      route.fulfill({ json: { searchId: SEARCH_ID, ids: ["monster", "death-note", "odd-taxi"], newTitles: [], understood: [] } }));
     await openStore(page);
     await expect(pickCases(page)).toHaveCount(3);
     await pickCases(page).first().click();
     await page.getByRole("button", { name: "Watch this" }).click();
     await page.getByRole("button", { name: "Print my receipt" }).click();
     await page.getByText(/^Picked from/).click();
-    await expect(page.getByText(/AI suggested titles for your card.*Simple theme matching chose all of your picks/)).toBeVisible();
+    await expect(page.getByText(/AI suggested titles for your card.*Theme and story matching chose all of your picks/)).toBeVisible();
   });
 
   test("shows a loader until the picks arrive", async ({ page }) => {
@@ -316,18 +318,83 @@ test("leaving during a swap brings back the picks from before it", async ({ page
   await expect(page.getByRole("main").getByText("Tap an anime to see what it's about.")).toBeVisible();
 });
 
-test("fresh pull restocks the wall and keeps the picks", async ({ page }) => {
+test("restocking changes the wall and keeps the picks", async ({ page }) => {
   // The sample titles for one length only just fill the desktop wall, so the AI has to bring more.
   const ids = ["monster", "haikyu", "one-piece", "attack-on-titan", "fruits-basket", "demon-slayer"];
-  await page.route("/api/candidates", (route) => route.fulfill({ json: { ids, newTitles: [], understood: [] } }));
+  await page.route("/api/candidates", (route) => route.fulfill({ json: { searchId: SEARCH_ID, ids, newTitles: [], understood: [] } }));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openStore(page);
   const picks = await pickNames(page);
   const covers = page.getByRole("button", { name: /Pull off the wall\.$/ });
   const firstCover = await covers.first().getAttribute("aria-label");
-  await page.getByRole("button", { name: /^Fresh pull/ }).click();
+  await page.getByRole("button", { name: /^Restock the wall/ }).click();
   await expect(covers.first()).not.toHaveAttribute("aria-label", firstCover ?? "");
   expect(await pickNames(page)).toEqual(picks);
+});
+
+test.describe("when the wall runs out", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  const MORE = {
+    id: "anilist-2", anilistId: 2, title: "Found In The Back", year: 2020, isFilm: false, episodes: 24, minutesPerEpisode: 24,
+    status: "unknown", fame: 3, beginnerFriendly: false, dubbed: null, art: "moon", themes: ["Dark"], warnings: [],
+    blurb: "A show from the back room.", staffLine: "AniList lists it under dark.",
+    listing: { coverUrl: "https://s4.anilist.co/more.jpg", streaming: [], hasOtherStreaming: false },
+  };
+  const covers = (page: Page) => page.getByRole("button", { name: /Pull off the wall\.$/ });
+  const freshPull = (page: Page) => page.getByRole("button", { name: /^Restock the wall/ });
+
+  test("restocking asks for titles that haven't been on it", async ({ page }) => {
+    const stockedCounts: number[] = [];
+    await page.route("/api/candidates", (route) => {
+      const { stocked } = CandidatesRequestSchema.parse(route.request().postDataJSON());
+      stockedCounts.push(stocked.length);
+      return route.fulfill({ json: stocked.length ? { searchId: SEARCH_ID, ids: [MORE.id], newTitles: [MORE], understood: [] } : {} });
+    });
+    await openStore(page);
+    const picks = await pickNames(page);
+    // A phone's wall is smaller, so the samples can last for one more pull.
+    await expect(async () => {
+      await freshPull(page).click();
+      await expect(page.getByRole("button", { name: "Found In The Back. Pull off the wall." })).toBeVisible({ timeout: 3000 });
+    }).toPass();
+    expect(stockedCounts[0]).toBe(0);
+    expect(stockedCounts.at(-1)).toBeGreaterThan(10);
+    expect(await pickNames(page)).toEqual(picks);
+  });
+
+  test("keeps the wall and says why when no more can be found", async ({ page }) => {
+    await openStore(page);
+    await expect(async () => {
+      await freshPull(page).click();
+      await expect(page.getByRole("main").getByText(/We couldn't reach the AI for more titles/)).toBeVisible({ timeout: 3000 });
+    }).toPass();
+    expect(await covers(page).count()).toBeGreaterThan(0);
+  });
+});
+
+test("remembers a no on the next visit until it's removed from the card", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openStore(page);
+  const title = ((await pickNames(page))[0] ?? "").replace(/^Safe bet: (.*)\. Open details\.$/, "$1");
+  await pickCases(page).first().click();
+  await page.getByRole("button", { name: "Swap it", exact: true }).click();
+  await page.getByRole("button", { name: "Not for me" }).click();
+  await expect(page.getByRole("main").getByText(/we won't suggest that again/)).toBeVisible();
+
+  await page.reload();
+  const request = page.waitForRequest("/api/candidates");
+  await page.getByRole("button", { name: "Find my three" }).click();
+  expect(CandidatesRequestSchema.parse((await request).postDataJSON()).taste).toMatchObject([{ title, verdict: "nope" }]);
+  await expect(pickCases(page)).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: new RegExp(`(^|: )${title}\\. `) })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Your card" }).click();
+  await page.getByText("More options").click();
+  const passedOn = page.getByRole("group", { name: "You passed on" });
+  await page.screenshot({ path: test.info().outputPath("passed-on.png"), fullPage: true });
+  await passedOn.getByRole("button", { name: `Remove ${title}` }).click();
+  await expect(passedOn).toBeHidden();
 });
 
 test.describe("in the store", () => {

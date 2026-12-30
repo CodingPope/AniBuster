@@ -1,5 +1,6 @@
 import { WESTERN_FAVORITES } from "./favorites";
 import { TITLES } from "./titles";
+import { nameKey } from "@/lib/names";
 import type { AnimeTitle, Favorite } from "./types";
 
 export * from "./types";
@@ -30,16 +31,16 @@ export const FAVORITES: readonly Favorite[] = [
 type KnownFavorite = Pick<Favorite, "title" | "themes">;
 const favoritesByName = new Map<string, KnownFavorite>();
 for (const favorite of FAVORITES) {
-  const name = favorite.title.toLowerCase();
+  const name = nameKey(favorite.title);
   if (!favoritesByName.has(name)) favoritesByName.set(name, favorite);
 }
 
 /** Adds favorites the AI recognized, so theme matching can use them too. */
 export function registerFavorites(favorites: readonly KnownFavorite[]): void {
-  for (const favorite of favorites) favoritesByName.set(favorite.title.toLowerCase(), favorite);
+  for (const favorite of favorites) favoritesByName.set(nameKey(favorite.title), favorite);
 }
 
 /** Returns undefined for favorites we have no themes for. */
 export function findFavorite(name: string): KnownFavorite | undefined {
-  return favoritesByName.get(name.toLowerCase());
+  return favoritesByName.get(nameKey(name));
 }

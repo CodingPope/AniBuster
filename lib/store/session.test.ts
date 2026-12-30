@@ -3,11 +3,12 @@ import { EMPTY_CARD, type MembershipCard } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
 import { howPicked, receiptText } from "./receipt";
 import {
-  applyCard, coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
+  addToPool, applyCard, coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
   setPick, stockCell, titleCellIndexes, turnSpineOut, type Pick, type StoreSession,
 } from "./session";
 import { fitsCard } from "@/lib/matching/matching";
-import { planSwap } from "./swapReasons";
+import { remember } from "@/lib/taste/taste";
+import { planSwap, verdictFor } from "./swapReasons";
 
 const card: MembershipCard = { ...EMPTY_CARD, favorites: ["Breaking Bad", "Severance", "Dark"] };
 
@@ -75,6 +76,20 @@ describe("planSwap", () => {
   });
 });
 
+describe("verdictFor", () => {
+  it("only learns from reasons that say something about taste", () => {
+    expect([undefined, "nope", "dark", "long", "seen"].map((reason) => verdictFor(reason as Parameters<typeof verdictFor>[0])))
+      .toEqual(["swapped", "nope", "dark", undefined, undefined]);
+  });
+});
+
+describe("addToPool", () => {
+  it("adds only titles that are new to the store", () => {
+    const session = { ...stockedSession(), pool: ["monster"] };
+    expect(addToPool(session, ["monster", session.stocked[0], "one-piece"]).pool).toEqual(["monster", "one-piece"]);
+  });
+});
+
 describe("receiptText", () => {
   it("lists the picks and marks the one being watched", () => {
     const session = setPick({ ...stockedSession(false), lockedId: "death-note" }, 0, {
@@ -92,9 +107,9 @@ describe("howPicked", () => {
 
   it("credits whoever chose the picks on the shelf", () => {
     expect(howPicked({ ...base, picks: [pick("ai"), pick("ai"), pick("ai")] })).toMatch(/AI suggested titles.* AI chose all of your picks from it\.$/);
-    expect(howPicked({ ...base, picks: [pick("matching"), pick("matching"), pick("matching")] })).toMatch(/AI suggested titles.* Simple theme matching chose all/);
+    expect(howPicked({ ...base, picks: [pick("matching"), pick("matching"), pick("matching")] })).toMatch(/AI suggested titles.* Theme and story matching chose all/);
     expect(howPicked({ ...base, picks: [pick("ai"), pick("matching"), pick("you")] })).toMatch(
-      /AI chose 1, simple theme matching chose 1 and you chose 1\.$/,
+      /AI chose 1, theme and story matching chose 1 and you chose 1\.$/,
     );
   });
 });
@@ -111,5 +126,12 @@ describe("applyCard", () => {
     expect(offered.filter((id) => !fitsCard(getTitle(id), edited))).toEqual([]);
     expect(new Set(offered).size).toBe(offered.length);
     expect(next.picks).toEqual(session.picks);
+  });
+
+  it("removes a title they said no to", () => {
+    const wall = stockedSession();
+    const { titleId } = coversOnWall(wall)[0];
+    const next = applyCard(wall, card, remember([], getTitle(titleId), "nope"));
+    expect([...coversOnWall(next).map((cover) => cover.titleId), ...next.pool]).not.toContain(titleId);
   });
 });

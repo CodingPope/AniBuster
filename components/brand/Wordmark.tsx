@@ -31,14 +31,6 @@ function layOutLetters(name: string) {
 const { letters, width } = layOutLetters(BRAND_NAME);
 const shapes = letters.map(({ x, path }) => <path key={x} transform={`translate(${x})`} d={path} />);
 
-export function Wordmark() {
-  return (
-    <svg viewBox={`0 0 ${width} 100`} role="img" aria-label={BRAND_NAME} fill="currentColor" fillRule="evenodd">
-      {shapes}
-    </svg>
-  );
-}
-
 /** Reads top to bottom, for case spines. Decorative, so it has no label. */
 export function VerticalWordmark() {
   return (

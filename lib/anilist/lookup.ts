@@ -4,6 +4,7 @@ import { TITLES } from "@/lib/catalog";
 import type { AnimeTitle } from "@/lib/catalog/types";
 import { nameKey } from "@/lib/names";
 import type { Suggestion } from "@/lib/recommendations/schema";
+import { recordFallback } from "@/lib/server/telemetry";
 import { queryAniList, requestsLeft } from "./client";
 import { MEDIA_FIELDS, MediaSchema, toAnimeTitle } from "./facts";
 import { matchSuggestion, SearchResultSchema } from "./matchTitle";
@@ -67,7 +68,9 @@ async function findIds(suggestions: readonly Suggestion[], redis: Redis): Promis
   }
 
   const budget = Math.max(0, Math.min(MAX_SEARCHES, requestsLeft() - RESERVED_REQUESTS));
-  const unseen = unknown.filter((suggestion) => !ids.has(suggestion)).slice(0, budget);
+  const unsaved = unknown.filter((suggestion) => !ids.has(suggestion));
+  if (budget < Math.min(MAX_SEARCHES, unsaved.length)) recordFallback("anilist_budget");
+  const unseen = unsaved.slice(0, budget);
   if (unseen.length) {
     try {
       const found = await search(unseen);
@@ -79,6 +82,7 @@ async function findIds(suggestions: readonly Suggestion[], redis: Redis): Promis
       await save.exec();
     } catch (error) {
       console.warn("AniList search failed, continuing with known titles:", error);
+      recordFallback("anilist_search");
     }
   }
   return {
@@ -96,17 +100,31 @@ async function fetchTitles(ids: readonly number[]): Promise<Lookup<AnimeTitle>> 
     return { found, isComplete: true };
   } catch (error) {
     console.warn("AniList details failed, continuing with sample titles:", error);
+    recordFallback("anilist_details");
     return { found: [], isComplete: false };
   }
 }
 
-/** Turns the AI's suggestions into real titles, in the same order. Anything AniList can't confirm is dropped. */
-export async function lookUpTitles(suggestions: readonly Suggestion[], redis: Redis): Promise<Lookup<AnimeTitle>> {
-  const ids = await findIds(suggestions, redis);
-  const fetched = await fetchTitles(ids.found.filter((id) => !sampleTitles.has(id)));
+const MAX_DETAILS = 50; // one page
+
+interface TitleLookup {
+  /** From the AI's suggestions, in the same order. */
+  suggested: AnimeTitle[];
+  /** From AniList ids we already had, in the same order. Leaves out anything the AI suggested too. */
+  nearby: AnimeTitle[];
+  isComplete: boolean;
+}
+
+/** Turns names and ids into real titles. Only names need a search. Anything AniList can't confirm is dropped. */
+export async function lookUpTitles(
+  suggestions: readonly Suggestion[], nearbyIds: readonly number[], redis: Redis,
+): Promise<TitleLookup> {
+  const { found: suggestedIds, isComplete } = await findIds(suggestions, redis);
+  const otherIds = nearbyIds.filter((id) => !suggestedIds.includes(id));
+  const fetched = await fetchTitles(
+    [...suggestedIds, ...otherIds].filter((id) => !sampleTitles.has(id)).slice(0, MAX_DETAILS),
+  );
   const titles = new Map([...sampleTitles, ...fetched.found.map((title) => [title.anilistId, title] as const)]);
-  return {
-    found: ids.found.flatMap((id) => titles.get(id) ?? []),
-    isComplete: ids.isComplete && fetched.isComplete,
-  };
+  const titlesFor = (ids: readonly number[]) => ids.flatMap((id) => titles.get(id) ?? []);
+  return { suggested: titlesFor(suggestedIds), nearby: titlesFor(otherIds), isComplete: isComplete && fetched.isComplete };
 }

@@ -1,5 +1,6 @@
 import type { AnimeTitle } from "@/lib/catalog";
 import { hoursToWatch } from "@/lib/catalog/describe";
+import type { Verdict } from "@/lib/taste/taste";
 
 export type SwapReason = "long" | "dark" | "seen" | "nope";
 
@@ -9,6 +10,21 @@ export const SWAP_REASONS: ReadonlyArray<{ reason: SwapReason; label: string }> 
   { reason: "seen", label: "Seen it" },
   { reason: "nope", label: "Not for me" },
 ];
+
+/** What a swap says about someone's taste. Being too long or already seen says nothing about whether they'd like it. */
+export function verdictFor(reason?: SwapReason): Verdict | undefined {
+  switch (reason) {
+    case undefined: return "swapped";
+    case "nope": return "nope";
+    case "dark": return "dark";
+    case "long":
+    case "seen": return undefined;
+    default: {
+      const _exhaustive: never = reason;
+      return _exhaustive;
+    }
+  }
+}
 
 export interface SwapPlan {
   message: string;
@@ -42,6 +58,9 @@ export function planSwap(rejected: AnimeTitle | undefined, reason?: SwapReason):
   }
   if (rejected && reason === "seen") {
     return { message: "Noted, you've seen it. Here's another one." };
+  }
+  if (rejected && reason === "nope") {
+    return { message: "Got it, we won't suggest that again. Here's another one." };
   }
   return { message: "Here's another one." };
 }

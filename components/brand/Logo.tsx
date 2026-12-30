@@ -23,7 +23,7 @@ Q1017 432 1017 400L1016 325Q1016 281 1052 277L1105 271Q1149 267 1149 315z`,
 L1482 439L1485 568L1426 573zM1481 296V364L1490 363Q1501 362 1501 345V304Q1501 294 1492 295z`,
 ];
 
-/** The full color ticket logo. Use Wordmark where there is one ink color or little room. */
+/** The full color ticket logo. Use PrintedLogo where there is one ink color. */
 export function Logo() {
   return (
     <svg viewBox="32 42 1686 788" role="img" aria-label={BRAND_NAME} fillRule="evenodd">

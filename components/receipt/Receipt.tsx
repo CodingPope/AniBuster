@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { PrintedLogo } from "@/components/brand/PrintedLogo";
 import { Button, CloseButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { getTitle } from "@/lib/catalog";
@@ -43,7 +43,7 @@ export function Receipt({ session, onNewCard, onClose }: ReceiptProps) {
     <Modal className={styles.dialog} labelledBy="receipt-title" onClose={onClose}>
       <div className={styles.paper}>
         <CloseButton onClick={onClose} />
-        <h2 id="receipt-title"><Wordmark /></h2>
+        <h2 id="receipt-title"><PrintedLogo paper="var(--paper)" /></h2>
         <p className={styles.date}>{DATE_FORMAT.format(new Date())}</p>
         <ol>
           {session.picks.map((pick) => {

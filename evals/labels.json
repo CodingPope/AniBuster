@@ -1,0 +1,114 @@
+[
+  {
+    "name": "crime dramas",
+    "card": {
+      "favorites": [
+        "Breaking Bad",
+        "The Wire",
+        "Better Call Saul"
+      ],
+      "experience": "never",
+      "time": "weeks",
+      "moods": [],
+      "seen": [],
+      "audio": "any",
+      "completeOnly": false,
+      "avoid": []
+    },
+    "first": [
+      "death-note",
+      "planetes",
+      "baccano"
+    ],
+    "second": [
+      "death-note",
+      "baccano",
+      "planetes"
+    ],
+    "better": "tie"
+  },
+  {
+    "name": "puzzle-box sci-fi",
+    "card": {
+      "favorites": [
+        "Dark",
+        "Severance",
+        "Westworld"
+      ],
+      "experience": "never",
+      "time": "short",
+      "moods": [],
+      "seen": [],
+      "audio": "any",
+      "completeOnly": false,
+      "avoid": []
+    },
+    "first": [
+      "odd-taxi",
+      "puella-magi-madoka-magica",
+      "the-tatami-galaxy"
+    ],
+    "second": [
+      "cyberpunk-edgerunners",
+      "flcl",
+      "odd-taxi"
+    ],
+    "better": "first"
+  },
+  {
+    "name": "workplace comedies",
+    "card": {
+      "favorites": [
+        "The Office",
+        "Parks and Recreation",
+        "Abbott Elementary"
+      ],
+      "experience": "never",
+      "time": "short",
+      "moods": [],
+      "seen": [],
+      "audio": "any",
+      "completeOnly": false,
+      "avoid": []
+    },
+    "first": [
+      "barakamon",
+      "flcl",
+      "ping-pong-the-animation"
+    ],
+    "second": [
+      "bocchi-the-rock",
+      "flcl",
+      "barakamon"
+    ],
+    "better": "second"
+  },
+  {
+    "name": "epic fantasy",
+    "card": {
+      "favorites": [
+        "Game of Thrones",
+        "The Lord of the Rings",
+        "The Witcher"
+      ],
+      "experience": "never",
+      "time": "haul",
+      "moods": [],
+      "seen": [],
+      "audio": "any",
+      "completeOnly": false,
+      "avoid": []
+    },
+    "first": [
+      "fullmetal-alchemist-brotherhood",
+      "monster",
+      "natsume-s-book-of-friends"
+    ],
+    "second": [
+      "fullmetal-alchemist-brotherhood",
+      "natsume-s-book-of-friends",
+      "legend-of-the-galactic-heroes"
+    ],
+    "better": "second"
+  }
+]

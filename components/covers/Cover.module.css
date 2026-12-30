@@ -135,7 +135,7 @@
     0 -5px 9px rgba(70, 44, 0, 0.55);
 }
 .pocket b {
-  font: italic 800 27cqw/0.95 var(--display);
+  font: italic 800 23cqw/0.98 var(--display);
   transform: rotate(-4deg);
 }
 .pocket b::after {

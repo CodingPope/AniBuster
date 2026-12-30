@@ -1,6 +1,7 @@
 import type { MembershipCard } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
-import { buildPool, fitsCard, PICK_ROLES, type PickRole, type StaffNote } from "@/lib/matching/matching";
+import { buildPool, canOffer, PICK_ROLES, type PickRole, type StaffNote } from "@/lib/matching/matching";
+import { EMPTY_TASTE, type Taste } from "@/lib/taste/taste";
 
 /** Everything on the wall and the picks shelf. All functions here are pure. */
 
@@ -93,7 +94,7 @@ export function spineIndexes(session: StoreSession): number[] {
   );
 }
 
-/** The wall is running low, so Fresh pull should ask for attention. */
+/** The wall is running low, so the restock button should ask for attention. */
 export function isWallLow(session: StoreSession): boolean {
   return session.phase === "ready" && coversOnWall(session).length <= titleCellIndexes(session).length / 3;
 }
@@ -169,10 +170,16 @@ export function relayout(session: StoreSession, isWide: boolean): StoreSession {
   return { ...session, cells, pool: queue, stocked: addStocked(session.stocked, placed) };
 }
 
-/** Brings the wall in line with a card that changed. The picks stay, because someone may still want them. */
-export function applyCard(session: StoreSession, card: MembershipCard): StoreSession {
-  const fits = (id: string) => fitsCard(getTitle(id), card);
-  const pool = [...new Set([...session.pool, ...buildPool(card)])]
+/** Adds titles that haven't been on the wall yet to the end of the pool. */
+export function addToPool(session: StoreSession, ids: readonly string[]): StoreSession {
+  const pool = [...new Set([...session.pool, ...ids])].filter((id) => !session.stocked.includes(id));
+  return { ...session, pool };
+}
+
+/** Brings the wall in line with a card or taste that changed. The picks stay, because someone may still want them. */
+export function applyCard(session: StoreSession, card: MembershipCard, taste: Taste = EMPTY_TASTE): StoreSession {
+  const fits = (id: string) => canOffer(getTitle(id), card, taste);
+  const pool = [...new Set([...session.pool, ...buildPool(card, taste)])]
     .filter((id) => fits(id) && !session.stocked.includes(id));
   return coversOnWall(session)
     .filter(({ titleId }) => !fits(titleId))

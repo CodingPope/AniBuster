@@ -1,3 +1,5 @@
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { Fira_Sans, Fira_Sans_Condensed, Yusei_Magic } from "next/font/google";
 import { classNames } from "@/lib/classNames";
@@ -22,7 +24,11 @@ export const viewport: Viewport = { themeColor: "#0b1d59", viewportFit: "cover" 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={classNames(display.variable, hand.variable, body.variable)}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Analytics />
+        <SpeedInsights />
+      </body>
     </html>
   );
 }

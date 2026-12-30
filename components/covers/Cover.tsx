@@ -42,8 +42,8 @@ export function FreshPullCase() {
   return (
     <span className={styles.divider}>
       <span className={styles.pocket}>
-        <b>Fresh pull</b>
-        <small>New wall, same picks</small>
+        <b>Restock the&nbsp;wall</b>
+        <small>New titles, same picks</small>
       </span>
     </span>
   );

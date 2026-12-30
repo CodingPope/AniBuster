@@ -93,7 +93,7 @@ export function Wall({ session, wallRef, cellRefs, freshPullRef, onChoose, onFre
                     ref={freshPullRef}
                     type="button"
                     className={classNames(isWallLow(session) && styles.wiggle)}
-                    aria-label="Fresh pull. Restock the wall with new titles and keep your three picks."
+                    aria-label="Restock the wall. New titles, same picks."
                     onClick={onFreshPull}
                   >
                     <FreshPullCase />

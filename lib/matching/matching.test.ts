@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { addEntry, EMPTY_CARD, MAX_SEEN, type MembershipCard } from "@/lib/card/card";
 import { getTitle, TITLES } from "@/lib/catalog";
 import { COMMITMENTS, commitmentOf } from "@/lib/catalog/describe";
-import { buildPool, choosePicks, fitsCard, staffNote } from "./matching";
+import { remember, type Taste } from "@/lib/taste/taste";
+import { DIMENSIONS, pack, registerVectors } from "@/lib/taste/vectors";
+import { buildPool, chooseForRole, choosePicks, connectedFavorites, fitsCard, sameness, staffNote } from "./matching";
 
 const card: MembershipCard = {
   ...EMPTY_CARD,
@@ -56,6 +58,71 @@ describe("choosePicks", () => {
 
   it("leaves slots open when there aren't enough titles", () => {
     expect(choosePicks(["death-note"], card)).toEqual([undefined, undefined, "death-note"]);
+  });
+});
+
+describe("learning from choices", () => {
+  const learn = (choices: Array<[string, Parameters<typeof remember>[2]]>) =>
+    choices.reduce<Taste>((taste, [id, verdict]) => remember(taste, getTitle(id), verdict), []);
+  const sharing = (id: string, taste: Taste) => {
+    const themes = getTitle(id).themes.slice(0, 2);
+    const ranks = buildPool(card, taste).flatMap((other, rank) => (themes.every((theme) => getTitle(other).themes.includes(theme)) ? [rank] : []));
+    return ranks.reduce((total, rank) => total + rank, 0) / ranks.length;
+  };
+
+  it("never offers a title again after a no or once it was chosen to watch", () => {
+    const [first, second, third] = buildPool(card);
+    const pool = buildPool(card, learn([[first, "nope"], [second, "watching"], [third, "swapped"]]));
+    expect(pool).not.toContain(first);
+    expect(pool).not.toContain(second);
+    expect(pool).toContain(third);
+  });
+
+  it("moves titles like the ones they chose up, and like the ones they turned down away", () => {
+    const [chosen, turnedDown] = [learn([["haikyu", "pulled"]]), learn([["haikyu", "nope"]])];
+    const other = { ...card, favorites: ["Ted Lasso", "Dark", "Severance"], time: "weeks" as const };
+    const rankOf = (taste: Taste) => buildPool(other, taste).indexOf("ping-pong") + buildPool({ ...other, time: "short" }, taste).indexOf("ping-pong");
+    expect(rankOf(chosen)).toBeLessThanOrEqual(rankOf(turnedDown));
+    expect(sharing("death-note", learn([["death-note", "nope"], ["monster", "nope"]]))).toBeGreaterThan(sharing("death-note", []));
+  });
+});
+
+describe("wild cards", () => {
+  const unrelated = TITLES.filter(({ themes }) => !themes.some((theme) => ["Crime", "Dark", "Psychological", "Slow burn"].includes(theme)));
+  const crimeCard = { ...card, favorites: ["Breaking Bad"], moods: [] };
+
+  it("need something in common with a favorite", () => {
+    const ids = [...unrelated.map(({ id }) => id), "monster"];
+    expect(chooseForRole("Wild card", ids, { card: crimeCard })).toBe("monster");
+  });
+
+  it("still fill the spot when nothing on the wall connects", () => {
+    expect(chooseForRole("Wild card", unrelated.map(({ id }) => id), { card: crimeCard })).toBeDefined();
+  });
+
+  it("avoid a title that is nearly the same as another pick", () => {
+    const [monster] = [getTitle("monster")];
+    const ids = TITLES.filter(({ id }) => id !== "monster").map(({ id }) => id);
+    const alone = getTitle(chooseForRole("Safe bet", ids, { card: crimeCard }) ?? "");
+    const beside = getTitle(chooseForRole("Safe bet", ids, { card: crimeCard, others: [alone.id] }) ?? "");
+    expect(sameness(beside, alone)).toBeLessThan(1);
+    expect(sameness(monster, monster)).toBe(1);
+  });
+});
+
+describe("comparing stories", () => {
+  const axis = (...values: number[]) => pack([...values, ...Array<number>(DIMENSIONS - values.length).fill(0)]);
+
+  it("finds a link that themes miss, and ignores a single shared theme when the stories differ", () => {
+    registerVectors({
+      favorites: { "A quiet show": axis(1, 0) },
+      titles: { "haikyu": axis(0.9, 0.3), "monster": axis(-0.2, 1) },
+    });
+    const quiet = { ...card, favorites: ["A quiet show"] };
+    expect(connectedFavorites(getTitle("haikyu"), quiet)).toEqual(["A quiet show"]);
+    expect(connectedFavorites(getTitle("monster"), quiet)).toEqual([]);
+    expect(chooseForRole("Wild card", ["monster", "haikyu"], { card: quiet })).toBe("haikyu");
+    expect(staffNote(getTitle("haikyu"), quiet).heading).toBe("Because you liked A quiet show");
   });
 });
 
