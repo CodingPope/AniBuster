@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CARD, type MembershipCard } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
-import { howPicked, receiptText } from "./receipt";
+import { howPicked, receiptLines, stackOrder } from "./receipt";
 import {
-  addToPool, applyCard, coversOnWall, createSession, findReturnCell, isWallLow, pullToShelf, relayout,
+  addToPool, applyCard, coversOnWall, createSession, findReturnCell, isWallLow, neighborSlot, pullToShelf, relayout,
   setPick, stockCell, titleCellIndexes, turnSpineOut, type Pick, type StoreSession,
 } from "./session";
 import { fitsCard } from "@/lib/matching/matching";
@@ -90,14 +90,32 @@ describe("addToPool", () => {
   });
 });
 
-describe("receiptText", () => {
+describe("the receipt", () => {
   it("lists the picks and marks the one being watched", () => {
     const session = setPick({ ...stockedSession(false), lockedId: "death-note" }, 0, {
       titleId: "death-note", role: "Safe bet", chosenBy: "ai", inFlight: false,
     });
-    expect(receiptText(session)).toBe(
-      "My Ani-Buster picks\nSafe bet: Death Note (37 episodes, 23 min each) *watching this one*\nPicked from 12 titles on my wall",
-    );
+    expect(receiptLines(session)).toEqual([
+      { titleId: "death-note", role: "Safe bet", title: "Death Note", length: "37 episodes", isWatching: true },
+    ]);
+  });
+
+  it("puts the one being watched on top of the stack, if it's still a pick", () => {
+    const pick = (titleId: string): Pick => ({ titleId, role: "Safe bet", chosenBy: "ai", inFlight: false });
+    const session: StoreSession = { ...stockedSession(false), picks: [pick("monster"), pick("death-note"), pick("odd-taxi")] };
+    expect(stackOrder(session)).toEqual(["monster", "death-note", "odd-taxi"]);
+    expect(stackOrder({ ...session, lockedId: "odd-taxi" })).toEqual(["odd-taxi", "monster", "death-note"]);
+    expect(stackOrder({ ...session, lockedId: "haikyu" })).toEqual(["monster", "death-note", "odd-taxi"]);
+  });
+});
+
+describe("neighborSlot", () => {
+  it("goes around, and skips empty spots", () => {
+    const pick: Pick = { titleId: "monster", role: "Safe bet", chosenBy: "ai", inFlight: false };
+    expect(neighborSlot([pick, pick, pick], 2, 1)).toBe(0);
+    expect(neighborSlot([pick, pick, pick], 0, -1)).toBe(2);
+    expect(neighborSlot([pick, null, pick], 0, 1)).toBe(2);
+    expect(neighborSlot([pick, null, null], 0, 1)).toBe(0);
   });
 });
 

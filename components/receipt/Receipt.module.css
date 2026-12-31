@@ -1,5 +1,13 @@
 .dialog {
   margin: auto;
+  overflow: visible;
+  animation: print 0.5s ease-out;
+}
+/* Feeds up from the counter. */
+@keyframes print {
+  from {
+    transform: translateY(100vh);
+  }
 }
 .paper {
   --paper: #fbfaf5;
@@ -75,4 +83,14 @@
 .message {
   text-align: center;
   margin-top: 8px;
+}
+
+@media (max-width: 400px) {
+  .actions {
+    gap: 7px;
+  }
+  .actions button {
+    padding-inline: 11px;
+    font-size: 15px;
+  }
 }

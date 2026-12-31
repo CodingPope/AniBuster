@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type WheelEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type WheelEvent } from "react";
 import { Cover } from "@/components/covers/Cover";
 import { Modal } from "@/components/ui/Modal";
 import { useStreaming } from "@/hooks/useStreaming";
@@ -8,17 +8,22 @@ import type { MembershipCard } from "@/lib/card/card";
 import { getTitle } from "@/lib/catalog";
 import { classNames } from "@/lib/classNames";
 import { staffNote, type StaffNote } from "@/lib/matching/matching";
-import type { Pick } from "@/lib/store/session";
+import type { Pick, SlotIndex, StoreSession } from "@/lib/store/session";
 import type { SwapReason } from "@/lib/store/swapReasons";
 import { ActionBar } from "./ActionBar";
 import { CaseBack, DETAILS_TITLE_ID } from "./CaseBack";
 import { CaseSpine } from "./CaseSpine";
+import { Pager } from "./Pager";
 import { useCaseMotion } from "./useCaseMotion";
 import { useFitPrint } from "./useFitPrint";
+import { useSwipe } from "./useSwipe";
 import styles from "./CaseDetails.module.css";
 
 interface CaseDetailsProps {
   pick: Pick;
+  slot: SlotIndex;
+  /** All three, to swipe between. */
+  picks: StoreSession["picks"];
   /** The AI's reason for this title, if it gave one. */
   note?: StaffNote;
   card: MembershipCard;
@@ -26,11 +31,12 @@ interface CaseDetailsProps {
   openedFrom?: DOMRect;
   onSwap: (reason?: SwapReason) => void;
   onWatch: () => void;
+  onBrowse: (direction: 1 | -1) => void;
   onClose: () => void;
 }
 
 /** A closed 3D case seen from the back. */
-export function CaseDetails({ pick, note, card, openedFrom, onSwap, onWatch, onClose }: CaseDetailsProps) {
+export function CaseDetails({ pick, slot, picks, note, card, openedFrom, onSwap, onWatch, onBrowse, onClose }: CaseDetailsProps) {
   const title = getTitle(pick.titleId);
   const [isAskingWhy, setIsAskingWhy] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -41,7 +47,20 @@ export function CaseDetails({ pick, note, card, openedFrom, onSwap, onWatch, onC
   const spineTitleRef = useRef<HTMLDivElement>(null);
   const { sceneRef, boxRef, handlePointerMove } = useCaseMotion(openedFrom);
   const streaming = useStreaming(title);
-  useFitPrint({ sleeveRef, printRef, mainRef }, spineTitleRef, streaming);
+  useFitPrint({ sleeveRef, printRef, mainRef }, spineTitleRef, title.id, streaming);
+  const canBrowse = picks.filter(Boolean).length > 1;
+  const { browse, swipeHandlers } = useSwipe({ sceneRef, shownId: title.id, isEnabled: canBrowse, onBrowse: handleBrowse });
+
+  function handleBrowse(direction: 1 | -1) {
+    setIsAskingWhy(false);
+    onBrowse(direction);
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    browse(event.key === "ArrowRight" ? 1 : -1);
+  }
 
   function handleEscape(): boolean {
     if (!isAskingWhy) return false;
@@ -66,8 +85,13 @@ export function CaseDetails({ pick, note, card, openedFrom, onSwap, onWatch, onC
     >
       <div
         className={styles.stage}
-        onPointerMove={handlePointerMove}
+        {...swipeHandlers}
+        onPointerMove={(event) => {
+          handlePointerMove(event);
+          swipeHandlers.onPointerMove(event);
+        }}
         onWheel={handleWheel}
+        onKeyDown={handleKeyDown}
         onClick={(event) => {
           if (event.target === event.currentTarget || event.target === sceneRef.current) onClose();
         }}
@@ -85,6 +109,7 @@ export function CaseDetails({ pick, note, card, openedFrom, onSwap, onWatch, onC
             <div className={classNames(styles.side, styles.bottom)} />
             <div className={classNames(styles.side, styles.back)}>
               <CaseBack
+                key={title.id}
                 title={title}
                 role={pick.role}
                 note={note ?? staffNote(title, card)}
@@ -103,6 +128,7 @@ export function CaseDetails({ pick, note, card, openedFrom, onSwap, onWatch, onC
           onAskWhy={() => setIsAskingWhy(true)}
           onSwap={onSwap}
           onWatch={onWatch}
+          pager={canBrowse && <Pager slot={slot} picks={picks} onBrowse={browse} />}
           onClose={onClose}
           closeRef={closeRef}
           swapRef={swapRef}

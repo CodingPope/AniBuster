@@ -4,18 +4,16 @@ import { useState } from "react";
 import { PrintedLogo } from "@/components/brand/PrintedLogo";
 import { Button, CloseButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { getTitle } from "@/lib/catalog";
-import { formatEpisodes } from "@/lib/catalog/describe";
 import { BRAND_NAME } from "@/lib/brand";
-import { copyText } from "@/lib/copyText";
-import { shareText } from "@/lib/shareText";
-import { howPicked, receiptText } from "@/lib/store/receipt";
+import { drawReceipt } from "@/lib/receiptImage";
+import { saveImage, shareImage } from "@/lib/shareImage";
+import { howPicked, receiptLines } from "@/lib/store/receipt";
 import type { StoreSession } from "@/lib/store/session";
 import styles from "./Receipt.module.css";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" });
-const COPIED = "Copied. Go send it to someone.";
-const BLOCKED = "Your browser blocked copying. Try a screenshot.";
+const SAVED = "Saved. Look in your downloads.";
+const FAILED = "We couldn't make the image. Try a screenshot.";
 
 interface ReceiptProps {
   session: StoreSession;
@@ -25,18 +23,26 @@ interface ReceiptProps {
 
 export function Receipt({ session, onNewCard, onClose }: ReceiptProps) {
   const [message, setMessage] = useState("");
+  const [date] = useState(() => DATE_FORMAT.format(new Date()));
+  const lines = receiptLines(session);
+  // Drawn right away, because browsers only open the share menu if it follows the tap without a wait.
+  const [drawing] = useState(() =>
+    drawReceipt({ lines, date, titleCount: session.stocked.length, site: window.location.host }).catch((error: unknown) => {
+      console.warn("The receipt image couldn't be made:", error);
+      return undefined;
+    }));
 
-  async function handleCopy(container: HTMLElement) {
-    const copied = await copyText(receiptText(session), container);
-    setMessage(copied ? COPIED : BLOCKED);
+  async function handleShare() {
+    const image = await drawing;
+    if (!image) return setMessage(FAILED);
+    const result = await shareImage(image, `My three from ${BRAND_NAME}. Get yours: ${window.location.origin}`);
+    setMessage({ shared: "Shared.", copied: "Copied the image. Go paste it to someone.", saved: SAVED, cancelled: "" }[result]);
   }
 
-  async function handleShare(container: HTMLElement) {
-    const result = await shareText(
-      { title: `My ${BRAND_NAME} picks`, text: receiptText(session), url: window.location.origin },
-      container,
-    );
-    setMessage({ shared: "Shared.", copied: COPIED, cancelled: "", failed: BLOCKED }[result]);
+  async function handleSave() {
+    const image = await drawing;
+    if (image) saveImage(image);
+    setMessage(image ? SAVED : FAILED);
   }
 
   return (
@@ -44,22 +50,18 @@ export function Receipt({ session, onNewCard, onClose }: ReceiptProps) {
       <div className={styles.paper}>
         <CloseButton onClick={onClose} />
         <h2 id="receipt-title"><PrintedLogo paper="var(--paper)" /></h2>
-        <p className={styles.date}>{DATE_FORMAT.format(new Date())}</p>
+        <p className={styles.date}>{date}</p>
         <ol>
-          {session.picks.map((pick) => {
-            if (!pick) return null;
-            const title = getTitle(pick.titleId);
-            return (
-              <li key={pick.titleId}>
-                <span>
-                  {pick.role}
-                  <strong>{title.title}</strong>
-                  {pick.titleId === session.lockedId && <span className={styles.watching}>Watching this one</span>}
-                </span>
-                <span className={styles.length}>{formatEpisodes(title)}</span>
-              </li>
-            );
-          })}
+          {lines.map(({ titleId, role, title, length, isWatching }) => (
+            <li key={titleId}>
+              <span>
+                {role}
+                <strong>{title}</strong>
+                {isWatching && <span className={styles.watching}>Watching this one</span>}
+              </span>
+              <span className={styles.length}>{length}</span>
+            </li>
+          ))}
         </ol>
         <details className={styles.reveal}>
           <summary>Picked from {session.stocked.length} titles on your wall</summary>
@@ -69,10 +71,8 @@ export function Receipt({ session, onNewCard, onClose }: ReceiptProps) {
           <p>{howPicked(session)}</p>
         </details>
         <div className={styles.actions}>
-          <Button variant="primary" onClick={(event) => handleShare(event.currentTarget.parentElement ?? document.body)}>
-            Share
-          </Button>
-          <Button onClick={(event) => handleCopy(event.currentTarget.parentElement ?? document.body)}>Copy receipt</Button>
+          <Button variant="primary" onClick={() => void handleShare()}>Share</Button>
+          <Button onClick={() => void handleSave()}>Save image</Button>
           <Button onClick={onNewCard}>New card</Button>
         </div>
         <p className={styles.message} role="status">{message}</p>

@@ -33,6 +33,7 @@ function fitSpine(spineTitle: HTMLElement) {
 export function useFitPrint(
   { sleeveRef, printRef, mainRef }: CaseBackRefs,
   spineTitleRef: RefObject<HTMLElement | null>,
+  titleId: string,
   content: unknown,
 ) {
   useLayoutEffect(() => {
@@ -46,5 +47,5 @@ export function useFitPrint(
     document.fonts.ready.then(fit);
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [sleeveRef, printRef, mainRef, spineTitleRef, content]);
+  }, [sleeveRef, printRef, mainRef, spineTitleRef, titleId, content]);
 }

@@ -55,9 +55,10 @@ interface PicksShelfProps {
   pickRefs: RefObject<Array<HTMLButtonElement | null>>;
   onOpen: (slot: SlotIndex) => void;
   onSwap: (slots: SlotSelection) => void;
+  onCheckOut: () => void;
 }
 
-export function PicksShelf({ session, status, headingRef, pickRefs, onOpen, onSwap }: PicksShelfProps) {
+export function PicksShelf({ session, status, headingRef, pickRefs, onOpen, onSwap, onCheckOut }: PicksShelfProps) {
   const isReady = session.phase === "ready";
   const isSearching = !isReady && session.picks.every((pick) => !pick);
   return (
@@ -93,8 +94,9 @@ export function PicksShelf({ session, status, headingRef, pickRefs, onOpen, onSw
         })}
       </div>
       {isReady && (
-        <div className={styles.swapAll}>
-          <Button variant="primary" onClick={() => onSwap(SLOTS)}><SwapIcon />Swap all three</Button>
+        <div className={styles.actions}>
+          <Button onClick={() => onSwap(SLOTS)}><SwapIcon />Swap all three</Button>
+          {session.picks.some(Boolean) && <Button variant="primary" onClick={onCheckOut}>Check out</Button>}
         </div>
       )}
     </div>

@@ -3,11 +3,10 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { MembershipCardForm } from "@/components/card/MembershipCardForm";
+import { Checkout } from "@/components/checkout/Checkout";
 import { CaseDetails } from "@/components/details/CaseDetails";
 import { JumpBar } from "@/components/dev/JumpBar";
 import { Header } from "@/components/Header";
-import { LockIn } from "@/components/lock-in/LockIn";
-import { Receipt } from "@/components/receipt/Receipt";
 import { EmptyShelf } from "@/components/store/EmptyShelf";
 import { Flyer } from "@/components/store/Flyer";
 import { PicksShelf } from "@/components/store/PicksShelf";
@@ -17,15 +16,14 @@ import { Wall } from "@/components/store/Wall";
 import { useMembershipCard } from "@/hooks/useMembershipCard";
 import { useVideoStore } from "@/hooks/useVideoStore";
 import { recognizedOnly } from "@/lib/recommendations/favorites";
-import type { SlotIndex, SlotSelection } from "@/lib/store/session";
+import { neighborSlot, type SlotIndex, type SlotSelection } from "@/lib/store/session";
 import type { SwapReason } from "@/lib/store/swapReasons";
 import styles from "./AniBuster.module.css";
 
 type Dialog =
   | { kind: "details"; slot: SlotIndex; openedFrom?: DOMRect }
   | { kind: "pull"; titleId: string }
-  | { kind: "lockIn"; titleId: string }
-  | { kind: "receipt" };
+  | { kind: "checkout" };
 
 /** Decides which screen and dialog are open. Each screen manages its own state. */
 export function AniBuster() {
@@ -77,8 +75,13 @@ export function AniBuster() {
   }
 
   function lockIn(slot: SlotIndex) {
-    const titleId = store.lockIn(slot);
-    if (titleId) setDialog({ kind: "lockIn", titleId });
+    if (store.lockIn(slot)) setDialog({ kind: "checkout" });
+  }
+
+  /** The case that's open can change, so focus goes to that one and not to the one that was tapped. */
+  function closeDetails(slot: SlotIndex) {
+    flushSync(closeDialog);
+    refs.pickRefs.current[slot]?.focus({ preventScroll: true });
   }
 
   function renderDialog() {
@@ -89,12 +92,15 @@ export function AniBuster() {
         return pick && (
           <CaseDetails
             pick={pick}
+            slot={dialog.slot}
+            picks={session.picks}
             note={session.notes[pick.titleId]}
             card={recognizedOnly(card, session.unrecognized)}
             openedFrom={dialog.openedFrom}
             onSwap={(reason) => swap([dialog.slot], reason)}
             onWatch={() => lockIn(dialog.slot)}
-            onClose={closeDialog}
+            onBrowse={(direction) => setDialog({ ...dialog, slot: neighborSlot(session.picks, dialog.slot, direction) })}
+            onClose={() => closeDetails(dialog.slot)}
           />
         );
       }
@@ -110,16 +116,8 @@ export function AniBuster() {
             onClose={closeDialog}
           />
         );
-      case "lockIn":
-        return (
-          <LockIn
-            titleId={dialog.titleId}
-            onPrintReceipt={() => setDialog({ kind: "receipt" })}
-            onClose={closeDialog}
-          />
-        );
-      case "receipt":
-        return <Receipt session={session} onNewCard={openCard} onClose={closeDialog} />;
+      case "checkout":
+        return <Checkout session={session} onNewCard={openCard} onClose={closeDialog} />;
       default: {
         const _exhaustive: never = dialog;
         return _exhaustive;
@@ -163,6 +161,7 @@ export function AniBuster() {
                   pickRefs={refs.pickRefs}
                   onOpen={openDetails}
                   onSwap={swap}
+                  onCheckOut={() => store.isReady() && setDialog({ kind: "checkout" })}
                 />
                 <Wall
                   session={session}
@@ -186,7 +185,6 @@ export function AniBuster() {
           openStore={openStore}
           openDetails={openDetails}
           lockIn={lockIn}
-          openReceipt={() => setDialog({ kind: "receipt" })}
         />
       )}
     </>

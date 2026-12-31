@@ -4,7 +4,7 @@
   width: 100vw;
   background: linear-gradient(rgba(255, 255, 255, 0.22), transparent 1px), linear-gradient(#142f94, #0b1d59);
   box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.5);
-  padding: 12px 10px calc(14px + env(safe-area-inset-bottom));
+  padding: 6px 10px calc(14px + env(safe-area-inset-bottom));
   display: grid;
   justify-items: center;
 }

@@ -22,7 +22,7 @@
 
 /* The case is --w wide, --h tall and --d deep. Everything on it is sized from these. */
 .stage {
-  --h: min(100dvh - 116px, 760px);
+  --h: min(100dvh - 150px, 760px);
   --w: max(var(--h) / 1.46, 350px);
   --d: calc(var(--w) * 0.13);
   display: grid;
@@ -31,6 +31,8 @@
   align-items: center;
   height: 100%;
   overflow: clip;
+  /* Sideways drags are swipes between the picks. The browser still handles scrolling. */
+  touch-action: pan-y;
 }
 /* The camera sits to the right of the case, so the spine shows while the print stays flat. */
 .scene {
@@ -127,17 +129,17 @@
 @media (max-width: 600px) {
   .stage {
     --w: calc((100vw - 20px) / 1.08);
-    --h: min(100dvh - 88px, var(--w) * 1.8);
+    --h: min(100dvh - 120px, var(--w) * 1.8);
   }
 }
 @media (min-width: 601px) and (max-height: 700px) {
   .stage {
-    --h: calc(100dvh - 90px);
+    --h: calc(100dvh - 122px);
     --w: clamp(350px, 100dvh - 128px, 410px);
   }
 }
 @media (max-width: 350px) {
   .stage {
-    --h: calc(100dvh - 80px);
+    --h: calc(100dvh - 112px);
   }
 }

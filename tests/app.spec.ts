@@ -103,9 +103,11 @@ test("goes from card to receipt with full animation", async ({ page }) => {
 
   await pickCases(page).first().click();
   await page.getByRole("button", { name: "Watch this" }).click();
-  await expect(page.getByRole("dialog", { name: "Locked in" }).getByRole("status")).toContainText("You got");
-  await page.getByRole("button", { name: "Print my receipt" }).click();
+  const checkout = page.getByRole("dialog", { name: "Checkout" });
+  await expect(checkout.getByRole("status")).toContainText("You got");
+  await expect(checkout.locator("[class*=Cover_case]")).toHaveCount(3);
 
+  // It prints by itself.
   const receipt = page.getByRole("dialog", { name: "Ani-Buster" });
   await expect(receipt.getByText("Watching this one")).toHaveCount(1);
   await expect(receipt.getByText(/^Picked from \d+ titles on your wall$/)).toBeVisible();
@@ -230,7 +232,6 @@ test.describe("AI picks", () => {
     await expect(pickCases(page)).toHaveCount(3);
     await pickCases(page).first().click();
     await page.getByRole("button", { name: "Watch this" }).click();
-    await page.getByRole("button", { name: "Print my receipt" }).click();
     await page.getByText(/^Picked from/).click();
     await expect(page.getByText(/AI suggested titles for your card.*Theme and story matching chose all of your picks/)).toBeVisible();
   });
@@ -288,22 +289,54 @@ test.describe("covers", () => {
   });
 });
 
-test("shares the receipt, or copies it where sharing isn't supported", async ({ page }) => {
+test("checks out from the shelf and shares a picture of the receipt", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
-    navigator.share = async (data) => void (document.title = data?.text ?? "");
+    navigator.canShare = () => true;
+    navigator.share = async (data) => {
+      const image = data?.files?.[0];
+      const { width, height } = image ? await createImageBitmap(image) : { width: 0, height: 0 };
+      document.title = JSON.stringify({ type: image?.type, width, height, text: data?.text });
+    };
   });
   await openStore(page);
-  await pickCases(page).first().click();
-  await page.getByRole("button", { name: "Watch this" }).click();
-  await page.getByRole("button", { name: "Print my receipt" }).click();
-  await page.getByRole("button", { name: "Share" }).click();
-  await expect(page.getByText("Shared.")).toBeVisible();
-  expect(await page.title()).toContain("*watching this one*");
+  const checkOut = page.getByRole("button", { name: "Check out" });
+  await checkOut.click();
+  const receipt = page.getByRole("dialog", { name: "Ani-Buster" });
+  await expect(receipt.getByRole("listitem")).toHaveCount(3);
+  await expect(receipt.getByText("Watching this one")).toHaveCount(0);
 
-  await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
-  await page.getByRole("button", { name: "Share" }).click();
-  await expect(page.getByText("Copied. Go send it to someone.")).toBeVisible();
+  await receipt.getByRole("button", { name: "Share" }).click();
+  await expect(receipt.getByText("Shared.")).toBeVisible();
+  const shared = JSON.parse(await page.title());
+  expect(shared).toMatchObject({ type: "image/png", width: 1080 });
+  expect(shared.height).toBeGreaterThanOrEqual(1350);
+  expect(shared.text).toContain("http://");
+
+  const download = page.waitForEvent("download");
+  await receipt.getByRole("button", { name: "Save image" }).click();
+  await (await download).saveAs(test.info().outputPath("receipt.png"));
+
+  // Without a share menu or a clipboard, the picture is saved instead.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { value: undefined });
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  const fallback = page.waitForEvent("download");
+  await receipt.getByRole("button", { name: "Share" }).click();
+  expect((await fallback).suggestedFilename()).toBe("ani-buster-receipt.png");
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(checkOut).toBeFocused();
+});
+
+test("has a picture for link previews", async ({ page, request }) => {
+  await page.goto("/");
+  const address = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const image = await request.get(new URL(address ?? "").pathname);
+  expect(image.headers()["content-type"]).toBe("image/jpeg");
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
 });
 
 test("leaving during a swap brings back the picks from before it", async ({ page }) => {
@@ -413,6 +446,23 @@ test.describe("in the store", () => {
     await expect(back.getByText("Content warnings")).toBeInViewport();
   });
 
+  test("goes between the picks without closing the case", async ({ page }) => {
+    const names = (await pickNames(page)).map((name) => name?.replace(/^[^:]+: (.*)\. Open details\.$/, "$1") ?? "");
+    const isShown = (index: number) => expect(page.getByRole("dialog", { name: names[index], exact: true })).toBeVisible();
+    await pickCases(page).first().click();
+    await isShown(0);
+    await page.getByRole("button", { name: "Next pick" }).click();
+    await isShown(1);
+    await page.keyboard.press("ArrowRight");
+    await isShown(2);
+    await page.keyboard.press("ArrowRight");
+    await isShown(0);
+    await page.getByRole("button", { name: "Previous pick" }).click();
+    await isShown(2);
+    await page.keyboard.press("Escape");
+    await expect(pickCases(page).last()).toBeFocused();
+  });
+
   test("escape closes the swap reasons first, then the case", async ({ page }) => {
     const firstCase = pickCases(page).first();
     await firstCase.click();
@@ -480,4 +530,38 @@ test.describe("in the store", () => {
     await expect.poll(async () => (await pickNames(page)).filter((name) => !picks.includes(name)).length).toBe(3);
     await expect(pickCases(page).getByText(/^Movie, /)).toHaveCount(3);
   });
+});
+
+test("swipes between the picks on a phone", async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, "Needs a touch screen");
+  await openStore(page);
+  const names = (await pickNames(page)).map((name) => name?.replace(/^[^:]+: (.*)\. Open details\.$/, "$1") ?? "");
+  const isShown = (index: number) => expect(page.getByRole("dialog", { name: names[index], exact: true })).toBeVisible();
+  // Real touches, so the browser decides between scrolling and swiping like it would on a phone.
+  const touch = await page.context().newCDPSession(page);
+  async function swipe(from: [number, number], to: [number, number]) {
+    const at = (share: number) => [{ x: from[0] + (to[0] - from[0]) * share, y: from[1] + (to[1] - from[1]) * share }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (let step = 1; step <= 8; step++) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(step / 8) });
+      await page.waitForTimeout(16);
+    }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
+  await pickCases(page).first().click();
+  await isShown(0);
+  await page.waitForTimeout(700); // the case flips up
+  await swipe([320, 400], [80, 410]);
+  await isShown(1);
+  await page.waitForTimeout(400);
+  await swipe([80, 400], [320, 390]);
+  await isShown(0);
+  await page.waitForTimeout(400);
+
+  // Up and down still scrolls the print.
+  const back = page.getByRole("region", { name: "Back of the case" });
+  await swipe([200, 500], [190, 250]);
+  await expect.poll(() => back.evaluate((print) => print.scrollTop)).toBeGreaterThan(0);
+  await isShown(0);
 });

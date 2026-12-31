@@ -1,9 +1,10 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Button, CloseButton } from "@/components/ui/Button";
 import { SWAP_REASONS, type SwapReason } from "@/lib/store/swapReasons";
 import styles from "./ActionBar.module.css";
 
 interface ActionBarProps {
+  pager: ReactNode;
   isAskingWhy: boolean;
   onAskWhy: () => void;
   onSwap: (reason?: SwapReason) => void;
@@ -14,7 +15,7 @@ interface ActionBarProps {
 }
 
 /** The first press on Swap offers reasons. The same button then swaps without one. */
-export function ActionBar({ isAskingWhy, onAskWhy, onSwap, onWatch, onClose, closeRef, swapRef }: ActionBarProps) {
+export function ActionBar({ pager, isAskingWhy, onAskWhy, onSwap, onWatch, onClose, closeRef, swapRef }: ActionBarProps) {
   const firstReasonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (isAskingWhy) firstReasonRef.current?.focus();
@@ -36,6 +37,7 @@ export function ActionBar({ isAskingWhy, onAskWhy, onSwap, onWatch, onClose, clo
           ))}
         </div>
       )}
+      {pager}
       <div className={styles.actions}>
         <CloseButton ref={closeRef} className={styles.close} onClick={onClose} />
         <Button

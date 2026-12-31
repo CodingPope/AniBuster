@@ -116,7 +116,7 @@
   font: 600 17px/1 var(--display);
 }
 .swap,
-.swapAll button {
+.actions button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -143,14 +143,16 @@
   color: var(--white);
   font-weight: 500;
 }
-.swapAll {
+.actions {
   display: flex;
   justify-content: center;
+  gap: 12px;
   margin-top: 18px;
   padding-inline: 16px;
 }
-.swapAll button {
-  width: min(100%, 380px);
+.actions button {
+  flex: 0 1 260px;
   min-height: 56px;
-  font-size: 23px;
+  padding-inline: 10px;
+  font: italic 800 clamp(17px, 4.6vw, 23px) / 1.1 var(--display);
 }

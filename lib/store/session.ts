@@ -94,6 +94,13 @@ export function spineIndexes(session: StoreSession): number[] {
   );
 }
 
+/** The next pick in a direction. It goes around, and skips spots that nothing was left for. */
+export function neighborSlot(picks: StoreSession["picks"], from: SlotIndex, direction: 1 | -1): SlotIndex {
+  const filled = SLOTS.filter((slot) => picks[slot]);
+  const at = filled.indexOf(from);
+  return filled[(at + direction + filled.length) % filled.length] ?? from;
+}
+
 /** The wall is running low, so the restock button should ask for attention. */
 export function isWallLow(session: StoreSession): boolean {
   return session.phase === "ready" && coversOnWall(session).length <= titleCellIndexes(session).length / 3;

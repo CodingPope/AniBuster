@@ -1,17 +1,30 @@
-import { BRAND_NAME } from "@/lib/brand";
 import { getTitle } from "@/lib/catalog";
-import { lengthLabel } from "@/lib/catalog/describe";
+import { formatEpisodes } from "@/lib/catalog/describe";
 import type { Pick, StoreSession } from "./session";
 
-/** Plain text version of the receipt, for pasting into a chat. */
-export function receiptText({ picks, lockedId, stocked }: StoreSession): string {
-  const lines = picks.flatMap((pick) => {
+export interface ReceiptLine {
+  titleId: string;
+  role: Pick["role"];
+  title: string;
+  length: string;
+  isWatching: boolean;
+}
+
+/** What's printed for each pick, on screen and on the image people share. */
+export function receiptLines({ picks, lockedId }: StoreSession): ReceiptLine[] {
+  return picks.flatMap((pick) => {
     if (!pick) return [];
     const title = getTitle(pick.titleId);
-    const marker = pick.titleId === lockedId ? " *watching this one*" : "";
-    return [`${pick.role}: ${title.title} (${lengthLabel(title)})${marker}`];
+    return [{
+      titleId: pick.titleId, role: pick.role, title: title.title, length: formatEpisodes(title), isWatching: pick.titleId === lockedId,
+    }];
   });
-  return [`My ${BRAND_NAME} picks`, ...lines, `Picked from ${stocked.length} titles on my wall`].join("\n");
+}
+
+/** The order the cashier holds the picks in: the one being watched on top, or the first one when nobody chose. */
+export function stackOrder({ picks, lockedId }: StoreSession): string[] {
+  const ids = picks.flatMap((pick) => pick?.titleId ?? []);
+  return lockedId && ids.includes(lockedId) ? [lockedId, ...ids.filter((id) => id !== lockedId)] : ids;
 }
 
 const CHOOSERS = ["ai", "matching", "you"] as const satisfies ReadonlyArray<Pick["chosenBy"]>;

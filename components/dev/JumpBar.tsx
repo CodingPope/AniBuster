@@ -10,7 +10,6 @@ interface JumpBarProps {
   openStore: (options?: Parameters<VideoStore["start"]>[0]) => Promise<boolean>;
   openDetails: (slot: SlotIndex) => void;
   lockIn: (slot: SlotIndex) => void;
-  openReceipt: () => void;
 }
 
 const COVERS_LEFT_ON_LOW_WALL = 3;
@@ -30,7 +29,7 @@ function fillCardIfNeeded() {
 }
 
 /** Jumps straight to any state while developing. AniBuster only renders it in development, so it never ships. */
-export function JumpBar({ store, openCard, openStore, openDetails, lockIn, openReceipt }: JumpBarProps) {
+export function JumpBar({ store, openCard, openStore, openDetails, lockIn }: JumpBarProps) {
   function open(options?: Parameters<VideoStore["start"]>[0]) {
     fillCardIfNeeded();
     return openStore(options);
@@ -60,12 +59,7 @@ export function JumpBar({ store, openCard, openStore, openDetails, lockIn, openR
             .reduce((next, { index, titleId }) => turnSpineOut(next, index, titleId), session),
         ),
       ),
-    "Lock in": () => whenReady(() => lockIn(0)),
-    Receipt: () =>
-      whenReady(() => {
-        lockIn(0);
-        openReceipt();
-      }),
+    Checkout: () => whenReady(() => lockIn(0)),
     "Not enough titles": () => whenReady(() => store.overwriteSession((session) => ({ ...session, phase: "empty" }))),
   };
 
