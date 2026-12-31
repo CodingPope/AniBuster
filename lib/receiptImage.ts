@@ -38,6 +38,14 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
+/**
+ * Only our own font. The stand-in that Next adds after it needs Arial, and asking for it fails where that isn't
+ * installed, such as on Android and Linux. If ours can't load either, the receipt is drawn in whatever there is.
+ */
+async function loadFont(name: string) {
+  await Promise.allSettled([document.fonts.load(`500 34px ${name}`), document.fonts.load(`700 46px ${name}`)]);
+}
+
 export function wrapText(text: string, maxWidth: number, widthOf: (text: string) => number): string[] {
   const lines: string[] = [];
   for (const word of text.split(" ")) {
@@ -189,8 +197,7 @@ function drawPaper(context: CanvasRenderingContext2D, texture: HTMLImageElement,
 export async function drawReceipt(details: ReceiptDetails): Promise<File> {
   const family = getComputedStyle(document.body).fontFamily;
   const [photo, texture] = await Promise.all([
-    loadImage("/store/store-phone.webp"), loadImage("/textures/paper.webp"),
-    document.fonts.load(`500 34px ${family}`), document.fonts.load(`700 46px ${family}`),
+    loadImage("/store/store-phone.webp"), loadImage("/textures/paper.webp"), loadFont(family.split(",")[0]),
   ]);
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   title: BRAND_NAME,
   description: DESCRIPTION,
   // The picture is app/opengraph-image.jpg. Next adds its address and size.
-  openGraph: { type: "website", siteName: BRAND_NAME, title: "Three anime to watch tonight", description: DESCRIPTION, url: "/" },
+  openGraph: { type: "website", siteName: BRAND_NAME, title: "Three anime to watch tonight", description: DESCRIPTION },
   twitter: { card: "summary_large_image" },
 };
 
